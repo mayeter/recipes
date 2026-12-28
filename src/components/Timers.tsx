@@ -34,9 +34,16 @@ export function TimerBar() {
       {y.list.map((z) => (
         <div key={z.id} className={z.done ? 'timer-chip done' : 'timer-chip'} role={z.done ? 'alert' : undefined}>
           <Link to={`/recipes/${z.recipeId}`}>
-            <b>{z.done ? 'Bitti' : formatClock(remainingSeconds(z, y.now))}</b> {z.name}{!z.done && z.endsAt === null && ' (durdu)'}
+            <b>{z.done ? 'Bitti' : formatClock(remainingSeconds(z, y.now))}</b> {z.name}
           </Link>
-          {z.done && <button className="button" onClick={() => y.dismiss(z.id)}>Sustur</button>}
+          {z.done ? <button className="button" onClick={() => y.dismiss(z.id)}>Sustur</button> : (
+            <>
+              {z.endsAt !== null
+                ? <button className="button plain" aria-label={`Duraklat: ${z.name}`} onClick={() => y.pause(z.id)}>Duraklat</button>
+                : <button className="button plain" aria-label={`Sürdür: ${z.name}`} onClick={() => y.start(z)}>Sürdür</button>}
+              <button className="button plain" aria-label={`İptal et: ${z.name}`} onClick={() => y.dismiss(z.id)}>✕</button>
+            </>
+          )}
         </div>
       ))}
     </aside>

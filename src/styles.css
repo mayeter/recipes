@@ -86,10 +86,10 @@ body:has(.timer-bar) .floating { bottom: calc(5.5rem + env(safe-area-inset-botto
   position: fixed; inset: auto 0 0; display: flex; gap: 0.5rem; overflow-x: auto; background: var(--surface); border-top: 1px solid var(--border);
   padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); z-index: 2;
 }
-.timer-chip { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; padding: 0 0.75rem; min-height: 3rem; }
-.timer-chip a { text-decoration: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-chip { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; padding: 0 0 0 0.75rem; min-height: 3rem; }
+.timer-chip a { text-decoration: none; max-width: min(9rem, 33vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timer-chip b { font-variant-numeric: tabular-nums; }
-.timer-chip.done { background: var(--danger-bg); order: -1; padding-right: 0; }
+.timer-chip.done { background: var(--danger-bg); order: -1; }
 
 .cook { min-height: calc(100dvh - 7rem); display: flex; flex-direction: column; }
 .cook section { flex: 1; margin: 1.5rem 0; }

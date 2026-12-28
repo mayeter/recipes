@@ -1,0 +1,75 @@
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { normalizeText } from '../../shared/text.js';
+import { prepDuration, formatDuration, searchRecipes } from '../../shared/recipe.js';
+import { useStore } from '../lib/store.js';
+
+export function RecipeList() {
+  const { recipes } = useStore();
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const selected = params.getAll('tag');
+
+  const tags = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of recipes.flatMap((t) => t.tags)) if (!m.has(normalizeText(e))) m.set(normalizeText(e), e);
+    return [...m.values()].sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [recipes]);
+  const result = useMemo(() => searchRecipes(recipes, query, selected), [recipes, query, selected.join('\n')]);
+
+  const updateFilters = (search: string, tag: string[]) => {
+    const p = new URLSearchParams();
+    if (search) p.set('q', search);
+    tag.forEach((e) => p.append('tag', e));
+    setParams(p, { replace: true });
+  };
+
+  return (
+    <main>
+      <header className="bar">
+        <h1>Tariflerim</h1>
+        <Link to="/settings" className="button plain">Ayarlar</Link>
+      </header>
+      {recipes.length === 0 ? (
+        <section className="empty">
+          <h2>Defterin henüz boş</h2>
+          <p>İlk tarifini ekle ya da elindeki bir yedeği Ayarlar ekranından geri yükle.</p>
+          <Link to="/recipes/new" className="button primary">Tarif ekle</Link>
+        </section>
+      ) : (
+        <>
+          <input type="search" aria-label="Tarif ara" placeholder="Tarif veya malzeme ara" value={query} onChange={(e) => updateFilters(e.target.value, selected)} />
+          {tags.length > 0 && (
+            <div className="chips" role="group" aria-label="Etiket filtresi">
+              {tags.map((e) => {
+                const active = selected.includes(e);
+                return (
+                  <button key={e} className="chip" aria-pressed={active} onClick={() => updateFilters(query, active ? selected.filter((x) => x !== e) : [...selected, e])}>{e}</button>
+                );
+              })}
+            </div>
+          )}
+          <ul className="recipe-list">
+            {result.map((t) => {
+              const prep = prepDuration(t);
+              return (
+                <li key={t.id}>
+                  <Link to={`/recipes/${t.id}`}>
+                    <h2>{t.title}</h2>
+                    {t.description && <p>{t.description}</p>}
+                    <small>
+                      {t.ingredients.length} malzeme, {t.servings} porsiyon
+                      {prep > 0 && <span className="prep-badge">{formatDuration(prep)} ön hazırlık</span>}
+                    </small>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {result.length === 0 && <p className="empty">Bu aramaya uyan tarif yok. <button className="button" onClick={() => updateFilters('', [])}>Filtreleri temizle</button></p>}
+          <Link to="/recipes/new" className="button primary floating">+ Tarif ekle</Link>
+        </>
+      )}
+    </main>
+  );
+}

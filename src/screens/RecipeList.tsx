@@ -34,7 +34,10 @@ export function RecipeList() {
         <section className="empty">
           <h2>Defterin henüz boş</h2>
           <p>İlk tarifini ekle ya da elindeki bir yedeği Ayarlar ekranından geri yükle.</p>
-          <Link to="/recipes/new" className="button primary">Tarif ekle</Link>
+          <div className="actions">
+            <Link to="/recipes/paste" className="button">Yapıştır</Link>
+            <Link to="/recipes/new" className="button primary">Tarif ekle</Link>
+          </div>
         </section>
       ) : (
         <>
@@ -67,7 +70,10 @@ export function RecipeList() {
             })}
           </ul>
           {result.length === 0 && <p className="empty">Bu aramaya uyan tarif yok. <button className="button" onClick={() => updateFilters('', [])}>Filtreleri temizle</button></p>}
-          <Link to="/recipes/new" className="button primary floating">+ Tarif ekle</Link>
+          <div className="floating">
+            <Link to="/recipes/paste" className="button">Yapıştır</Link>
+            <Link to="/recipes/new" className="button primary">+ Tarif ekle</Link>
+          </div>
         </>
       )}
     </main>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { UNITS, UNIT_CODES, unitInfo, parseAmount, formatAmount, type Unit } from '../../shared/units.js';
 import { references, formatErrors, RecipeSchema, createId, type Ingredient, type Recipe } from '../../shared/recipe.js';
 import { StepText } from '../components/StepText.js';
@@ -75,12 +75,15 @@ function move<T>(list: T[], i: number, direction: -1 | 1): T[] {
 export function RecipeForm() {
   const { id } = useParams();
   const { recipes } = useStore();
+  // Set by the paste screen; nothing is stored until the user saves
+  const imported = (useLocation().state as { recipe?: Recipe } | null)?.recipe;
   const recipe = recipes.find((t) => t.id === id);
   if (id && !recipe) return <main className="empty"><h1>Tarif bulunamadı</h1><Link to="/" className="button">Tariflere dön</Link></main>;
-  return <Content key={id ?? 'new'} recipe={recipe} />;
+  if (!id) return <Content key={imported?.id ?? 'new'} recipe={imported} isNew />;
+  return <Content key={id} recipe={recipe} />;
 }
 
-function Content({ recipe }: { recipe: Recipe | undefined }) {
+function Content({ recipe, isNew = false }: { recipe: Recipe | undefined; isNew?: boolean }) {
   const { save } = useStore();
   const navigate = useNavigate();
   const draftKey = `draft:${recipe?.id ?? 'new'}`;
@@ -147,14 +150,14 @@ function Content({ recipe }: { recipe: Recipe | undefined }) {
   const cancel = () => {
     if (dirty.current && !confirm('Değişiklikler kaydedilmeden silinsin mi?')) return;
     storage.remove(draftKey);
-    void navigate(recipe ? `/recipes/${recipe.id}` : '/', { replace: true });
+    void navigate(recipe && !isNew ? `/recipes/${recipe.id}` : '/', { replace: true });
   };
 
   return (
     <main>
       <form onSubmit={submit} noValidate>
         <header className="bar">
-          <h1>{recipe ? 'Tarifi düzenle' : 'Yeni tarif'}</h1>
+          <h1>{isNew ? 'Yeni tarif' : 'Tarifi düzenle'}</h1>
           <button type="button" className="button plain" onClick={cancel}>Vazgeç</button>
         </header>
         {restored && (

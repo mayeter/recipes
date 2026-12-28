@@ -43,6 +43,16 @@ export type Unit = keyof typeof UNITS;
 export const UNIT_CODES = Object.keys(UNITS) as Unit[];
 export const unitInfo = (b: Unit): UnitInfo => UNITS[b];
 
+/** Spellings found in imported recipes, normalized. tsp and tbsp equal çk and yk, so they become Turkish. */
+export const UNIT_ALIASES = new Map<string, Unit>([
+  ...UNIT_CODES.filter((u) => u !== '').flatMap((u): [string, Unit][] => [[u, u], [normalizeText(UNITS[u].name), u]]),
+  ['adet', ''], ['piece', ''], ['pieces', ''], ['whole', ''],
+  ['tsp', 'ck'], ['teaspoon', 'ck'], ['teaspoons', 'ck'], ['cay kasigi', 'ck'],
+  ['tbsp', 'yk'], ['tablespoon', 'yk'], ['tablespoons', 'yk'],
+  ['cups', 'cup'], ['fl oz', 'floz'], ['ounces', 'oz'], ['lbs', 'lb'], ['pounds', 'lb'],
+  ['cloves', 'clove'], ['bunches', 'bunch'], ['pinches', 'pinch'], ['slices', 'slice'], ['packages', 'package'],
+]);
+
 export type MeasureMode = 'original' | 'turkish' | 'metric';
 export interface Measure {
   amount: number;

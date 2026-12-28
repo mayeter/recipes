@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { TimerBar } from './components/Timers.js';
 import { Settings } from './screens/Settings.js';
+import { PasteRecipe } from './screens/PasteRecipe.js';
 import { RecipeForm } from './screens/RecipeForm.js';
 import { Login } from './screens/Login.js';
 import { RecipeList } from './screens/RecipeList.js';
@@ -27,6 +28,7 @@ function App() {
           <Routes>
             <Route path="/" element={<RecipeList />} />
             <Route path="/recipes/new" element={<RecipeForm />} />
+            <Route path="/recipes/paste" element={<PasteRecipe />} />
             <Route path="/recipes/:id" element={<RecipeScreen />} />
             <Route path="/recipes/:id/edit" element={<RecipeForm />} />
             <Route path="/settings" element={<Settings />} />

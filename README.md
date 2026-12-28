@@ -47,6 +47,7 @@ Sonrasında ana dala gönderilen her değişiklik kendiliğinden yayınlanır.
 - **Bölünen malzeme:** Yağın yarısı başta, yarısı sonda gerekiyorsa iki ayrı malzeme satırı ekle.
 - **Göz kararı:** Miktarı boş bırak.
 - **Miktar yazımı:** `1,5`, `1/2`, `1 1/2` ve `1½` kabul edilir.
+- **Claude'dan tarif alma:** Claude'un tarif kartını paylaştığı artifact'in içeriğini kopyala, listede **Yapıştır**'a dokun. Tarif forma dolar, kontrol edip kaydedersin. Artifact linkini yapıştırırsan uygulama içeriği açacağın adresi gösterir. claude.ai otomatik erişime kapalı olduğu için içerik yalnızca linkten çekilemez.
 - **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla.
 
 ### Ölçüler

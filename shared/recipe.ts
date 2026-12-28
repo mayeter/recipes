@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { UNIT_CODES, unitInfo, formatAmount, adaptMeasure, type Unit, type MeasureMode } from './units.js';
+import { fromClaudeRecipe } from './claudeRecipe.js';
 import { normalizeText } from './text.js';
 
 z.config(z.locales.tr());
@@ -139,7 +140,20 @@ export function searchRecipes(recipes: Recipe[], query: string, tags: string[]):
 
 export const exportRecipes = (recipes: Recipe[]) => ({ version: 1, recipes });
 
-/** Accepts a backup file, a plain array of recipes or a single recipe. */
+/** Reads pasted text: bare JSON, or JSON inside a code block or a chat message. Undefined if there is none. */
+export function findJson(text: string): unknown {
+  const start = text.search(/[{[]/);
+  const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
+  for (const part of [text, text.slice(start, end + 1)]) {
+    try {
+      const json: unknown = JSON.parse(part);
+      if (typeof json === 'object' && json !== null) return json;
+    } catch { /* try the next one */ }
+  }
+  return undefined;
+}
+
+/** Accepts a backup file, a plain array of recipes, a single recipe or a recipe made by Claude. */
 export function parseImport(json: unknown): { recipes: Recipe[]; errors: string[] } {
   const raw =
     Array.isArray(json) ? json
@@ -148,7 +162,8 @@ export function parseImport(json: unknown): { recipes: Recipe[]; errors: string[
   const recipes: Recipe[] = [];
   const errors: string[] = [];
   const ids = new Set<string>();
-  raw.forEach((h: unknown, i) => {
+  raw.forEach((item: unknown, i) => {
+    const h = fromClaudeRecipe(item) ?? item;
     const s = RecipeSchema.safeParse(h);
     const name = h && typeof h === 'object' && 'title' in h && h.title ? `"${String(h.title)}"` : `${i + 1}. tarif`;
     if (!s.success) errors.push(`${name}: ${formatErrors(s.error).join('; ')}`);

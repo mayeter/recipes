@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
 import { convert, parseAmount, formatAmount, adaptMeasure } from '../shared/units.js';
 import { normalizeText } from '../shared/text.js';
-import { stepParts, exportRecipes, prepDuration, parseImport, ingredientAmount, formatDuration, searchRecipes, RecipeSchema } from '../shared/recipe.js';
+import { stepParts, exportRecipes, findJson, prepDuration, parseImport, ingredientAmount, formatDuration, searchRecipes, RecipeSchema } from '../shared/recipe.js';
 import { start, pause, tick, remainingSeconds, formatClock, type Timer } from '../shared/timer.js';
 
 const sample = () => ({
@@ -92,4 +92,46 @@ test('timer pauses, resumes and finishes correctly after sleep', () => {
   expect(tick(b, 139_999).done).toBe(false);
   expect(tick(b, 5_000_000)).toMatchObject({ done: true, remaining: 0, endsAt: null });
   expect([formatClock(65), formatClock(3665)]).toEqual(['1:05', '1:01:05']);
+});
+
+describe('recipes made by Claude', () => {
+  const content = {
+    title: 'Fırında tavuk', description: '', base_servings: 2, notes: 'Dinlendir.',
+    ingredients: [
+      { id: 'i1', name: 'zeytinyağı', amount: 1, unit: 'tbsp' },
+      { id: 'i2', name: 'diş sarımsak, ezilmiş', amount: 2 },
+      { id: 'i3', name: 'su bardağı yoğurt', amount: 0.5 },
+      { id: 'i4', name: 'kekik', amount: 3, unit: 'sprig' },
+      { id: 'i5', name: 'tuz' },
+    ],
+    steps: [
+      { id: 's1', title: 'Marine et', content: '{i1}, {i2} ve {i3} ile kapla, beklet. ({timer})', timer_seconds: 7200 },
+      { id: 's2', title: 'Pişir', content: 'Fırında {timer} pişir, {i4} ekle.', timer_seconds: 2400 },
+    ],
+  };
+  const artifact = { type: 'application/vnd.ant.recipe', title: 'x', language: null, content: JSON.stringify(content) };
+
+  it('converts units, references and timers', () => {
+    const { recipes: [r], errors } = parseImport(artifact);
+    expect(errors).toEqual([]);
+    expect(r).toMatchObject({ title: 'Fırında tavuk', servings: 2, notes: 'Dinlendir.' });
+    expect(r!.ingredients.map((m) => [m.id, m.amount, m.unit, m.name])).toEqual([
+      ['0001', 1, 'yk', 'zeytinyağı'], ['0002', 2, 'clove', 'sarımsak, ezilmiş'], ['0003', 0.5, 'sb', 'yoğurt'],
+      ['0004', 3, '', 'sprig kekik'], ['0005', null, '', 'tuz'],
+    ]);
+    expect(r!.steps.map((s) => [s.phase, s.duration, s.text])).toEqual([
+      ['prep', 7200, '{0001}, {0002} ve {0003} ile kapla, beklet.'],
+      ['cook', 2400, 'Fırında 40 dk pişir, {0004} ekle.'],
+    ]);
+  });
+  it('accepts the bare recipe, also inside a chat message', () => {
+    const text = 'İşte tarifin:\n```json\n' + JSON.stringify(content, null, 2) + '\n```\nAfiyet olsun!';
+    expect(parseImport(findJson(text)).recipes[0]!.ingredients).toHaveLength(5);
+    expect(findJson('sadece yazı')).toBeUndefined();
+    expect(findJson('42')).toBeUndefined();
+  });
+  it('reports a broken recipe instead of guessing', () => {
+    expect(parseImport({ ...content, title: '' }).errors[0]).toContain('Başlık');
+    expect(parseImport({ ...artifact, content: '{bozuk' }).recipes).toEqual([]);
+  });
 });

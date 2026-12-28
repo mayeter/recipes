@@ -10,6 +10,7 @@ import { RecipeList } from './screens/RecipeList.js';
 import { RecipeScreen } from './screens/RecipeScreen.js';
 import { StoreProvider, useStore } from './lib/store.js';
 import { TimerProvider } from './lib/timers.js';
+import { UseIngredients } from './screens/UseIngredients.js';
 import './styles.css';
 
 function App() {
@@ -31,6 +32,7 @@ function App() {
             <Route path="/recipes/paste" element={<PasteRecipe />} />
             <Route path="/recipes/:id" element={<RecipeScreen />} />
             <Route path="/recipes/:id/edit" element={<RecipeForm />} />
+            <Route path="/use-ingredients" element={<UseIngredients />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

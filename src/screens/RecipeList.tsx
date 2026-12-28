@@ -41,6 +41,7 @@ export function RecipeList() {
         </section>
       ) : (
         <>
+          <Link to="/use-ingredients" className="button wide">Elimdekilerle ne yapabilirim?</Link>
           <input type="search" aria-label="Tarif ara" placeholder="Tarif veya malzeme ara" value={query} onChange={(e) => updateFilters(e.target.value, selected)} />
           {tags.length > 0 && (
             <div className="chips" role="group" aria-label="Etiket filtresi">

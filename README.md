@@ -2,7 +2,7 @@
 
 Mutfakta, telefondan kullanmak için kişisel tarif uygulaması. Tarifin pişirme adımlarının yanında "fasulyeyi akşamdan ıslat" gibi ön hazırlıklarını da saklar.
 
-**Şu an: 1. faz.** Tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. AI özellikleri ve mutfak envanteri sonraki fazlarda.
+**Şu an: 2. faz.** Eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. AI özellikleri ve mutfak envanteri sonraki fazlarda.
 
 ## Bilgisayarda çalıştırma
 
@@ -48,6 +48,7 @@ Sonrasında ana dala gönderilen her değişiklik kendiliğinden yayınlanır.
 - **Göz kararı:** Miktarı boş bırak.
 - **Miktar yazımı:** `1,5`, `1/2`, `1 1/2` ve `1½` kabul edilir.
 - **Claude'dan tarif alma:** Claude'un tarif kartını paylaştığı artifact'in içeriğini kopyala, listede **Yapıştır**'a dokun. Tarif forma dolar, kontrol edip kaydedersin. Artifact linkini yapıştırırsan uygulama içeriği açacağın adresi gösterir. claude.ai otomatik erişime kapalı olduğu için içerik yalnızca linkten çekilemez.
+- **Elimdekilerle ne yapabilirim?:** Evdeki malzemeleri seç ya da yaz, tarifler en az eksikten başlayarak sıralanır. "Evde hep var" listesindekiler (başta su, tuz, karabiber) eksik sayılmaz. Miktarlar karşılaştırılmaz. Seçimlerin yalnızca o cihazda saklanır. Yanlış eşleşen bir malzeme görürsen kurallar `shared/matching.ts` dosyasında.
 - **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla.
 
 ### Ölçüler
@@ -76,7 +77,7 @@ Un, şeker, pirinç gibi bilinen malzemelerde hacim grama çevrilir ve yaklaşı
 ## Yol haritası
 
 1. **Tarif defteri** (tamamlandı)
-2. **"Şu malzemeleri kullan":** eldeki malzemelere en uygun tarifleri eksik sayısına göre sıralar.
+2. **"Şu malzemeleri kullan"** (tamamlandı)
 3. **AI ile içe aktarma:** web sayfası, yapıştırılan metin veya ekran görüntüsünü tarife çevirir.
 4. **Mutfak envanteri:** fiş fotoğrafı, serbest metin veya elle giriş; "mutfaktakileri kullan" ve pişirince stoktan düşme.
 5. **"Yarın ne yesem?":** önceden hazırlık isteyen tarifleri öne çıkarır, evdeki eksikleri yarının alışveriş listesine ekler ve hazırlığa ne zaman başlanacağını söyler.

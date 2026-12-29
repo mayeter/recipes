@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { UNIT_CODES, unitInfo, formatAmount, adaptMeasure, type Unit, type MeasureMode } from './units.js';
 import { fromClaudeRecipe } from './claudeRecipe.js';
+import { matchesTags } from './tags.js';
 import { normalizeText } from './text.js';
 
 z.config(z.locales.tr());
@@ -132,7 +133,7 @@ export function formatDuration(totalSeconds: number): string {
 export function searchRecipes(recipes: Recipe[], query: string, tags: string[]): Recipe[] {
   const words = normalizeText(query).split(/\s+/).filter(Boolean);
   return recipes.filter((t) => {
-    if (!tags.every((e) => t.tags.some((x) => normalizeText(x) === normalizeText(e)))) return false;
+    if (!matchesTags(t.tags, tags)) return false;
     const text = normalizeText([t.title, t.description, ...t.tags, ...t.ingredients.map((m) => m.name)].join(' '));
     return words.every((k) => text.includes(k));
   });

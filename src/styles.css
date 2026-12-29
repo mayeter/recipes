@@ -30,7 +30,7 @@ input, select, textarea {
   padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 10px;
 }
 textarea { resize: vertical; field-sizing: content; }
-form > label, .two-col label, section > label { display: block; margin: 1rem 0; font-weight: 600; }
+form > label, section > label { display: block; margin: 1rem 0; font-weight: 600; }
 form label > input, form label > textarea { font-weight: 400; margin-top: 0.3rem; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
@@ -54,6 +54,8 @@ body:has(.timer-bar) .floating { bottom: calc(5.5rem + env(safe-area-inset-botto
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
 .chip { font: inherit; font-size: 0.95rem; color: inherit; background: none; border: 1px solid var(--border); border-radius: 99px; min-height: 2.75rem; padding: 0.3rem 0.9rem; cursor: pointer; }
 .chip[aria-pressed='true'], .chip[data-on] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0.75rem -1rem 0; padding: 3px 1rem; scrollbar-width: none; }
+.chips.scroll .chip { flex-shrink: 0; }
 .empty { text-align: center; padding-block: 3rem; }
 .hint, .description, .tags { color: var(--muted); }
 .notice { background: var(--notice-bg); border-radius: 10px; padding: 0.75rem 1rem; margin: 1rem 0; }
@@ -102,8 +104,12 @@ body:has(.timer-bar) .cook footer { bottom: calc(5rem + env(safe-area-inset-bott
 .cook footer .button.primary { flex: 2; }
 progress { width: 100%; height: 6px; accent-color: var(--primary); }
 
-.two-col { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.75rem; }
-.two-col label { margin: 0 0 1.5rem; }
+form label > input.short { display: block; width: 6.5rem; }
+details { margin-bottom: 1.5rem; }
+.file-button { position: relative; }
+.file-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-button:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.file-button[data-disabled] { opacity: 0.4; }
 .ingredient-row { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
 .ingredient-row .name { grid-column: 1 / -1; }
 .ingredient-row + .button { margin: 0.75rem 0 2rem; }

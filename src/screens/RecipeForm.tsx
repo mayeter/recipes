@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { UNITS, UNIT_CODES, unitInfo, parseAmount, formatAmount, type Unit } from '../../shared/units.js';
 import { references, formatErrors, RecipeSchema, createId, type Ingredient, type Recipe } from '../../shared/recipe.js';
+import { sameTag, TAG_GROUPS } from '../../shared/tags.js';
 import { StepText } from '../components/StepText.js';
 import { storage } from '../lib/api.js';
 import { useStore } from '../lib/store.js';
@@ -12,6 +13,8 @@ interface Draft {
   id: string; title: string; description: string; servings: string; notes: string; tags: string;
   ingredients: IngredientDraft[]; steps: StepDraft[];
 }
+
+const splitTags = (text: string) => text.split(',').map((e) => e.trim()).filter(Boolean);
 
 const emptyIngredient = (list: IngredientDraft[]): IngredientDraft => {
   const highest = Math.max(0, ...list.map((m) => (/^\d+$/.test(m.id) ? Number(m.id) : 0)));
@@ -58,7 +61,7 @@ function parseDraft(t: Draft): { recipe?: Recipe; errors: string[] } {
   });
   const s = RecipeSchema.safeParse({
     id: t.id, title: t.title, description: t.description, servings: Number(t.servings), notes: t.notes,
-    tags: t.tags.split(',').map((e) => e.trim()).filter(Boolean), ingredients, steps,
+    tags: splitTags(t.tags), ingredients, steps,
   });
   if (!s.success) errors.push(...formatErrors(s.error));
   return s.success && !errors.length ? { recipe: s.data, errors } : { errors };
@@ -75,15 +78,16 @@ function move<T>(list: T[], i: number, direction: -1 | 1): T[] {
 export function RecipeForm() {
   const { id } = useParams();
   const { recipes } = useStore();
-  // Set by the paste screen; nothing is stored until the user saves
-  const imported = (useLocation().state as { recipe?: Recipe } | null)?.recipe;
+  // Set by the import screen; nothing is stored until the user saves
+  const state = useLocation().state as { recipe?: Recipe; fromAi?: boolean } | null;
+  const imported = state?.recipe;
   const recipe = recipes.find((t) => t.id === id);
   if (id && !recipe) return <main className="empty"><h1>Tarif bulunamadı</h1><Link to="/" className="button">Tariflere dön</Link></main>;
-  if (!id) return <Content key={imported?.id ?? 'new'} recipe={imported} isNew />;
+  if (!id) return <Content key={imported?.id ?? 'new'} recipe={imported} isNew fromAi={state?.fromAi} />;
   return <Content key={id} recipe={recipe} />;
 }
 
-function Content({ recipe, isNew = false }: { recipe: Recipe | undefined; isNew?: boolean }) {
+function Content({ recipe, isNew = false, fromAi = false }: { recipe: Recipe | undefined; isNew?: boolean; fromAi?: boolean | undefined }) {
   const { save } = useStore();
   const navigate = useNavigate();
   const draftKey = `draft:${recipe?.id ?? 'new'}`;
@@ -167,12 +171,27 @@ function Content({ recipe, isNew = false }: { recipe: Recipe | undefined; isNew?
           </p>
         )}
 
+        {fromAi && !restored && <p className="notice">Bu tarifi AI okudu. Kaydetmeden önce miktarları ve süreleri kaynakla karşılaştır.</p>}
+
         <label>Başlık<input value={t.title} onChange={(e) => update({ title: e.target.value })} placeholder="Kuru fasulye" /></label>
         <label>Açıklama<textarea rows={2} value={t.description} onChange={(e) => update({ description: e.target.value })} /></label>
-        <div className="two-col">
-          <label>Porsiyon<input inputMode="numeric" value={t.servings} onChange={(e) => update({ servings: e.target.value })} /></label>
-          <label>Etiketler<input value={t.tags} onChange={(e) => update({ tags: e.target.value })} placeholder="akşam, bakliyat" /></label>
-        </div>
+        <label>Porsiyon<input className="short" inputMode="numeric" value={t.servings} onChange={(e) => update({ servings: e.target.value })} /></label>
+        <label>Etiketler<input value={t.tags} onChange={(e) => update({ tags: e.target.value })} placeholder="Ana yemek, Tavuk, akşam" /></label>
+        <details>
+          <summary>Hazır etiketlerden seç</summary>
+          {TAG_GROUPS.map((g) => (
+            <div key={g.name} className="chips" role="group" aria-label={g.name}>
+              {g.tags.map((tag) => {
+                const current = splitTags(t.tags);
+                const active = current.some((x) => sameTag(x, tag));
+                return (
+                  <button type="button" key={tag} className="chip" aria-pressed={active}
+                    onClick={() => update({ tags: (active ? current.filter((x) => !sameTag(x, tag)) : [...current, tag]).join(', ') })}>{tag}</button>
+                );
+              })}
+            </div>
+          ))}
+        </details>
 
         <h2>Malzemeler</h2>
         <p className="hint">Göz kararı malzemelerde miktarı boş bırak.</p>

@@ -2,7 +2,7 @@
 
 Mutfakta, telefondan kullanmak için kişisel tarif uygulaması. Tarifin pişirme adımlarının yanında "fasulyeyi akşamdan ıslat" gibi ön hazırlıklarını da saklar.
 
-**Şu an: 2. faz.** Eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. AI özellikleri ve mutfak envanteri sonraki fazlarda.
+**Şu an: 3. faz.** Linkten, metinden ve ekran görüntüsünden AI ile tarif alma, eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. Mutfak envanteri ve AI ile uyarlama sonraki fazlarda.
 
 ## Bilgisayarda çalıştırma
 
@@ -12,6 +12,8 @@ Node.js 24 gerekir.
 npm install
 npm run dev
 ```
+
+AI ile içe aktarmayı yerelde denemek için proje köküne `.env.local` dosyası koy ve içine `ANTHROPIC_API_KEY=...` yaz. Bu dosya GitHub'a gitmez. Anahtar yoksa uygulamanın kalanı yine çalışır.
 
 Ardından http://localhost:5173 adresini aç. Yerelde parola sorulmaz. Tarifler proje içindeki `.data` klasöründe durur; bu klasörü silersen yereldeki tariflerin de silinir.
 
@@ -30,8 +32,9 @@ Ardından http://localhost:5173 adresini aç. Yerelde parola sorulmaz. Tarifler 
 1. Projeyi GitHub'a gönder. Vercel'de **Add New > Project** ile depoyu seç ve içe aktar. Derleme ayarlarını değiştirmen gerekmez.
 2. **Environment Variables** altında `APP_PASSWORD` ekle ve yayınla. En az 12 karakter olmalı. Uygulamaya bu parolayla gireceksin.
 3. Projenin **Storage** bölümünden **Neon** (Postgres) ekle ve projeye bağla. `DATABASE_URL` ayarının oluştuğunu kontrol et.
-4. **Deployments** bölümünden son yayını **Redeploy** ile yenile, çünkü yeni ayarlar ancak yeni yayında geçerli olur. Tablolar ilk açılışta kendiliğinden kurulur.
-5. Adresi telefonda aç ve ana ekrana ekle:
+4. AI ile içe aktarma için https://platform.claude.com adresinden bir API anahtarı al ve `ANTHROPIC_API_KEY` adıyla ekle. Claude aboneliğinden ayrı ücretlendirilir.
+5. **Deployments** bölümünden son yayını **Redeploy** ile yenile, çünkü yeni ayarlar ancak yeni yayında geçerli olur. Tablolar ilk açılışta kendiliğinden kurulur.
+6. Adresi telefonda aç ve ana ekrana ekle:
    - iPhone: Safari > Paylaş > Ana Ekrana Ekle
    - Android: Chrome > menü > Ana ekrana ekle
 
@@ -47,7 +50,9 @@ Sonrasında ana dala gönderilen her değişiklik kendiliğinden yayınlanır.
 - **Bölünen malzeme:** Yağın yarısı başta, yarısı sonda gerekiyorsa iki ayrı malzeme satırı ekle.
 - **Göz kararı:** Miktarı boş bırak.
 - **Miktar yazımı:** `1,5`, `1/2`, `1 1/2` ve `1½` kabul edilir.
-- **Claude'dan tarif alma:** Claude'un tarif kartını paylaştığı artifact'in içeriğini kopyala, listede **Yapıştır**'a dokun. Tarif forma dolar, kontrol edip kaydedersin. Artifact linkini yapıştırırsan uygulama içeriği açacağın adresi gösterir. claude.ai otomatik erişime kapalı olduğu için içerik yalnızca linkten çekilemez.
+- **İçe aktar:** Bir tarifin linkini ya da metnini yapıştır veya ekran görüntülerini seç. AI tarifi Türkçeye çevirip forma doldurur, sen kontrol edip kaydedersin. Kaynak link notlara eklenir. Instagram gönderileri linkten okunamaz, açıklamanın ekran görüntüsünü kullan.
+- **Claude'dan tarif alma:** Claude'un tarif kartını paylaştığı artifact'in içeriğini kopyala, **İçe aktar** ekranında **Panodan yapıştır**'a dokun. Bu yol AI kullanmaz. claude.ai otomatik erişime kapalı olduğu için içerik yalnızca linkten çekilemez.
+- **Etiketler:** Hazır etiketler iki grupta durur: tür (çorba, salata, tatlı...) ve ana malzeme (tavuk, balık, sebze...). Kendi etiketlerini de yazabilirsin. Filtrede aynı gruptan seçilenlerin herhangi biri, farklı gruplardan seçilenlerin hepsi aranır. Liste `shared/tags.ts` dosyasında.
 - **Elimdekilerle ne yapabilirim?:** Evdeki malzemeleri seç ya da yaz, tarifler en az eksikten başlayarak sıralanır. "Evde hep var" listesindekiler (başta su, tuz, karabiber) eksik sayılmaz. Miktarlar karşılaştırılmaz. Seçimlerin yalnızca o cihazda saklanır. Yanlış eşleşen bir malzeme görürsen kurallar `shared/matching.ts` dosyasında.
 - **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla.
 
@@ -68,6 +73,17 @@ Tarif ekranında "Tarifteki gibi", "Kaşık, bardak" ve "Gram, ml" arasında ge�
 
 Un, şeker, pirinç gibi bilinen malzemelerde hacim grama çevrilir ve yaklaşık olduğu için `≈` ile gösterilir. Diğerleri ml olarak kalır. Değerler `shared/units.ts` dosyasında.
 
+### AI maliyeti
+
+Her içe aktarma tek bir Claude Haiku 5.5 isteğidir. Maliyeti düşük tutmak için:
+
+- Tarif siteleri tarifi çoğunlukla arama motorları için yapılandırılmış veri olarak da yayımlar. Varsa yalnızca o, yoksa sayfanın görünen metni gönderilir.
+- Görüntüler yüklenmeden önce telefonda küçültülür.
+- Model en düşük düşünme düzeyinde çalışır ve kısa bir formatta yanıt verir.
+- JSON ve Claude tarifleri AI'a hiç gitmez.
+
+Her isteğin token sayısı ve tahmini tutarı sunucu günlüğüne yazılır (Vercel > Logs, "AI import"). Model ve fiyatlar `server/extract.ts` dosyasında.
+
 ## Bilinen sınırlar
 
 - Telefon kilitliyken veya başka bir uygulamadayken zamanlayıcının sesi gecikebilir ya da çalmayabilir. Süre yine doğru ilerler. Pişirme modu ekranı açık tutar.
@@ -78,7 +94,7 @@ Un, şeker, pirinç gibi bilinen malzemelerde hacim grama çevrilir ve yaklaşı
 
 1. **Tarif defteri** (tamamlandı)
 2. **"Şu malzemeleri kullan"** (tamamlandı)
-3. **AI ile içe aktarma:** web sayfası, yapıştırılan metin veya ekran görüntüsünü tarife çevirir.
+3. **AI ile içe aktarma** (tamamlandı)
 4. **Mutfak envanteri:** fiş fotoğrafı, serbest metin veya elle giriş; "mutfaktakileri kullan" ve pişirince stoktan düşme.
 5. **"Yarın ne yesem?":** önceden hazırlık isteyen tarifleri öne çıkarır, evdeki eksikleri yarının alışveriş listesine ekler ve hazırlığa ne zaman başlanacağını söyler.
 6. **AI ile uyarlama:** uygun tarif çıkmazsa en yakın tarifi en az değişiklikle uyarlar.

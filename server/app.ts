@@ -1,8 +1,12 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { z } from 'zod';
 import { formatErrors, parseImport, RecipeSchema, type Recipe } from '../shared/recipe.js';
 import type { Query } from './database.js';
+import { extractRecipe, ImageSchema, MAX_TEXT, type RecipeSource } from './extract.js';
+import { fetchPage, ImportError, recipeText } from './page.js';
 
 const SESSION_COOKIE = 'session';
 const SESSION_SECONDS = 180 * 86400;
@@ -13,12 +17,26 @@ interface AppOptions {
   /** When empty the app needs no password; only allowed locally */
   password?: string;
   production: boolean;
+  /** Without it everything but the AI import works */
+  anthropic?: Anthropic | undefined;
+  /** Replaced in tests */
+  loadPage?: (url: string) => Promise<string>;
 }
+
+const ExtractSchema = z.union([
+  z.object({ url: z.string().max(2000) }),
+  z.object({ text: z.string().trim().min(1) }),
+  z.object({ images: z.array(ImageSchema).min(1).max(6) }),
+]);
+
+/** Uses ANTHROPIC_API_KEY; one retry and a short timeout, since someone is waiting for the answer */
+export const anthropicFromEnv = () =>
+  process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 60_000, maxRetries: 1 }) : undefined;
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest();
 const safeEqual = (a: string, b: string) => timingSafeEqual(sha256(a), sha256(b));
 
-export function createApp({ db, password, production }: AppOptions) {
+export function createApp({ db, password, production, anthropic, loadPage = fetchPage }: AppOptions) {
   // The key derives from the password, so changing it ends every open session
   const sign = (expiresAt: string) => createHmac('sha256', `recipes-session:${password}`).update(expiresAt).digest('hex');
   const hasSession = (c: Context) => {
@@ -90,6 +108,30 @@ export function createApp({ db, password, production }: AppOptions) {
     if (errors.length) return c.json({ error: errors.join('\n') }, 400);
     await write(await db(), recipes);
     return c.json({ count: recipes.length });
+  });
+
+  /** Reads a recipe from a link, text or screenshots. Nothing is saved; the user checks it in the form first. */
+  app.post('/recipes/extract', async (c) => {
+    if (!anthropic) return c.json({ error: 'AI ile içe aktarma için sunucuda ANTHROPIC_API_KEY ayarı gerekli.' }, 503);
+    const body = ExtractSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'Link, metin ya da en fazla 6 görüntü gönder.' }, 400);
+    try {
+      const source: RecipeSource = 'url' in body.data ? { text: recipeText(await loadPage(body.data.url)) } : body.data;
+      if ('text' in source && !source.text) throw new ImportError('Bu sayfada okunabilir metin yok. Ekran görüntüsünü yükle.');
+      if ('text' in source && source.text.length > MAX_TEXT) throw new ImportError('Bu metin çok uzun. Yalnızca tarif kısmını kopyalayıp yapıştır.');
+      const recipe = await extractRecipe(anthropic, source);
+      if ('url' in body.data) recipe.notes = [recipe.notes, `Kaynak: ${body.data.url}`].filter(Boolean).join('\n');
+      return c.json({ recipe });
+    } catch (e) {
+      if (e instanceof ImportError) return c.json({ error: e.message }, 422);
+      if (!(e instanceof Anthropic.APIError)) throw e;
+      console.error(e);
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+        return c.json({ error: 'API anahtarı kabul edilmedi. Vercel\'deki ANTHROPIC_API_KEY ayarını kontrol et.' }, 502);
+      }
+      if (e instanceof Anthropic.BadRequestError) return c.json({ error: 'AI isteği kabul etmedi. Claude Console\'da bakiye ve harcama sınırını kontrol et.' }, 502);
+      return c.json({ error: 'AI şu an yanıt vermiyor. Biraz sonra yeniden dene.' }, 502);
+    }
   });
 
   app.delete('/recipes/:id', async (c) => {

@@ -1,15 +1,17 @@
 import { getRequestListener } from '@hono/node-server';
 import react from '@vitejs/plugin-react';
-import type { Connect, Plugin } from 'vite';
+import { loadEnv, type Connect, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
-import { createApp } from './server/app.js';
+import { anthropicFromEnv, createApp } from './server/app.js';
 import { database } from './server/database.js';
 
 /** Runs the API inside Vite locally; on Vercel api/index.ts serves the same app */
 function localApi(): Plugin {
   const attach = (server: Connect.Server) => {
-    const app = createApp({ db: database, password: process.env.APP_PASSWORD, production: false });
+    // Vite does not pass .env.local to server code by itself
+    process.env.ANTHROPIC_API_KEY ||= loadEnv('', process.cwd(), 'ANTHROPIC_').ANTHROPIC_API_KEY ?? '';
+    const app = createApp({ db: database, password: process.env.APP_PASSWORD, production: false, anthropic: anthropicFromEnv() });
     const listener = getRequestListener(app.fetch);
     server.use((request, response, next) => (request.url?.startsWith('/api/') ? void listener(request, response) : next()));
   };

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { groupTags, sameTag } from '../../shared/tags.js';
 import { normalizeText } from '../../shared/text.js';
 import { prepDuration, formatDuration, searchRecipes } from '../../shared/recipe.js';
 import { useStore } from '../lib/store.js';
@@ -13,7 +14,7 @@ export function RecipeList() {
   const tags = useMemo(() => {
     const m = new Map<string, string>();
     for (const e of recipes.flatMap((t) => t.tags)) if (!m.has(normalizeText(e))) m.set(normalizeText(e), e);
-    return [...m.values()].sort((a, b) => a.localeCompare(b, 'tr'));
+    return groupTags([...m.values()]);
   }, [recipes]);
   const result = useMemo(() => searchRecipes(recipes, query, selected), [recipes, query, selected.join('\n')]);
 
@@ -35,7 +36,7 @@ export function RecipeList() {
           <h2>Defterin henüz boş</h2>
           <p>İlk tarifini ekle ya da elindeki bir yedeği Ayarlar ekranından geri yükle.</p>
           <div className="actions">
-            <Link to="/recipes/paste" className="button">Yapıştır</Link>
+            <Link to="/recipes/import" className="button">İçe aktar</Link>
             <Link to="/recipes/new" className="button primary">Tarif ekle</Link>
           </div>
         </section>
@@ -43,16 +44,16 @@ export function RecipeList() {
         <>
           <Link to="/use-ingredients" className="button wide">Elimdekilerle ne yapabilirim?</Link>
           <input type="search" aria-label="Tarif ara" placeholder="Tarif veya malzeme ara" value={query} onChange={(e) => updateFilters(e.target.value, selected)} />
-          {tags.length > 0 && (
-            <div className="chips" role="group" aria-label="Etiket filtresi">
-              {tags.map((e) => {
-                const active = selected.includes(e);
+          {tags.map((g) => (
+            <div key={g.name} className="chips scroll" role="group" aria-label={`Etiket filtresi: ${g.name}`}>
+              {g.tags.map((e) => {
+                const active = selected.some((x) => sameTag(x, e));
                 return (
-                  <button key={e} className="chip" aria-pressed={active} onClick={() => updateFilters(query, active ? selected.filter((x) => x !== e) : [...selected, e])}>{e}</button>
+                  <button key={e} className="chip" aria-pressed={active} onClick={() => updateFilters(query, active ? selected.filter((x) => !sameTag(x, e)) : [...selected, e])}>{e}</button>
                 );
               })}
             </div>
-          )}
+          ))}
           <ul className="recipe-list">
             {result.map((t) => {
               const prep = prepDuration(t);
@@ -72,7 +73,7 @@ export function RecipeList() {
           </ul>
           {result.length === 0 && <p className="empty">Bu aramaya uyan tarif yok. <button className="button" onClick={() => updateFilters('', [])}>Filtreleri temizle</button></p>}
           <div className="floating">
-            <Link to="/recipes/paste" className="button">Yapıştır</Link>
+            <Link to="/recipes/import" className="button">İçe aktar</Link>
             <Link to="/recipes/new" className="button primary">+ Tarif ekle</Link>
           </div>
         </>

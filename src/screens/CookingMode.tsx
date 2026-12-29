@@ -10,9 +10,10 @@ interface Props {
   order: number;
   setOrder(n: number): void;
   close(): void;
+  finish(): void;
 }
 
-export function CookingMode({ recipe, view, order, setOrder, close }: Props) {
+export function CookingMode({ recipe, view, order, setOrder, close, finish }: Props) {
   const awake = useWakeLock();
   const step = recipe.steps[order - 1]!;
   const total = recipe.steps.length;
@@ -45,7 +46,7 @@ export function CookingMode({ recipe, view, order, setOrder, close }: Props) {
         <button className="button" disabled={order === 1} onClick={() => setOrder(order - 1)}>Geri</button>
         {order < total
           ? <button className="button primary" onClick={() => setOrder(order + 1)}>İleri</button>
-          : <button className="button primary" onClick={close}>Bitir</button>}
+          : <button className="button primary" onClick={finish}>Bitir</button>}
       </footer>
     </main>
   );

@@ -2,6 +2,8 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { TimerBar } from './components/Timers.js';
+import { Cooked } from './screens/Cooked.js';
+import { Kitchen } from './screens/Kitchen.js';
 import { Settings } from './screens/Settings.js';
 import { ImportRecipe } from './screens/ImportRecipe.js';
 import { RecipeForm } from './screens/RecipeForm.js';
@@ -32,6 +34,8 @@ function App() {
             <Route path="/recipes/import" element={<ImportRecipe />} />
             <Route path="/recipes/:id" element={<RecipeScreen />} />
             <Route path="/recipes/:id/edit" element={<RecipeForm />} />
+            <Route path="/recipes/:id/cooked" element={<Cooked />} />
+            <Route path="/kitchen" element={<Kitchen />} />
             <Route path="/use-ingredients" element={<UseIngredients />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />

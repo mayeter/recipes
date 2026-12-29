@@ -2,7 +2,7 @@
 
 Mutfakta, telefondan kullanmak için kişisel tarif uygulaması. Tarifin pişirme adımlarının yanında "fasulyeyi akşamdan ıslat" gibi ön hazırlıklarını da saklar.
 
-**Şu an: 3. faz.** Linkten, metinden ve ekran görüntüsünden AI ile tarif alma, eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. Mutfak envanteri ve AI ile uyarlama sonraki fazlarda.
+**Şu an: 4. faz.** Mutfak envanteri, linkten, metinden ve ekran görüntüsünden AI ile tarif alma, eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. "Yarın ne yesem?" ve AI ile uyarlama sonraki fazlarda.
 
 ## Bilgisayarda çalıştırma
 
@@ -53,8 +53,10 @@ Sonrasında ana dala gönderilen her değişiklik kendiliğinden yayınlanır.
 - **İçe aktar:** Bir tarifin linkini ya da metnini yapıştır veya ekran görüntülerini seç. AI tarifi Türkçeye çevirip forma doldurur, sen kontrol edip kaydedersin. Kaynak link notlara eklenir. Instagram gönderileri linkten okunamaz, açıklamanın ekran görüntüsünü kullan.
 - **Claude'dan tarif alma:** Claude'un tarif kartını paylaştığı artifact'in içeriğini kopyala, **İçe aktar** ekranında **Panodan yapıştır**'a dokun. Bu yol AI kullanmaz. claude.ai otomatik erişime kapalı olduğu için içerik yalnızca linkten çekilemez.
 - **Etiketler:** Hazır etiketler iki grupta durur: tür (çorba, salata, tatlı...) ve ana malzeme (tavuk, balık, sebze...). Kendi etiketlerini de yazabilirsin. Filtrede aynı gruptan seçilenlerin herhangi biri, farklı gruplardan seçilenlerin hepsi aranır. Liste `shared/tags.ts` dosyasında.
-- **Elimdekilerle ne yapabilirim?:** Evdeki malzemeleri seç ya da yaz, tarifler en az eksikten başlayarak sıralanır. "Evde hep var" listesindekiler (başta su, tuz, karabiber) eksik sayılmaz. Miktarlar karşılaştırılmaz. Seçimlerin yalnızca o cihazda saklanır. Yanlış eşleşen bir malzeme görürsen kurallar `shared/matching.ts` dosyasında.
-- **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla.
+- **Mutfağım:** Evdekileri "2 süt, yarım kilo kıyma" gibi yaz ya da telefonun mikrofonuyla söyle. Market fişinin, sipariş ekranının veya aldıklarının fotoğrafını da seçebilirsin; AI listeyi çıkarır, sen kontrol edip eklersin. Miktar yazmak zorunlu değil. Aynı ürün yeniden eklenince miktarlar toplanır.
+- **Pişirdim, mutfaktan düş:** Tarifin altında ve pişirme modunun sonunda çıkar. Seçili porsiyona göre ne kalacağını gösterir, onaylayınca mutfağı günceller. "2 soğan" ile "1 kg soğan" gibi farklı ölçülerde ortalama ağırlık kullanılır ve `≈` ile gösterilir. Hesaplanamayanlarda "Bitti" ya da "Hâlâ var" seçersin.
+- **Ne pişirsem?:** Tarifleri mutfağındakilere göre en az eksikten başlayarak sıralar, miktarı yetmeyebilecekleri de yazar. Mutlaka kullanmak istediğin malzemeleri eklersen yalnızca onları kullanan tarifler kalır. "Evde hep var" listesindekiler (başta su, tuz, karabiber) eksik sayılmaz. Mutfak bütün cihazlarda ortaktır, bu ekrandaki seçimlerin ise yalnızca o cihazda saklanır. Yanlış eşleşen bir malzeme görürsen kurallar `shared/matching.ts` dosyasında.
+- **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla. Yedekte tarifler var, mutfak listesi yok.
 
 ### Ölçüler
 
@@ -75,12 +77,12 @@ Un, şeker, pirinç gibi bilinen malzemelerde hacim grama çevrilir ve yaklaşı
 
 ### AI maliyeti
 
-Her içe aktarma tek bir Claude Haiku 5.5 isteğidir. Maliyeti düşük tutmak için:
+Her içe aktarma ve fiş okuma tek bir Claude Haiku 5.5 isteğidir. Maliyeti düşük tutmak için:
 
 - Tarif siteleri tarifi çoğunlukla arama motorları için yapılandırılmış veri olarak da yayımlar. Varsa yalnızca o, yoksa sayfanın görünen metni gönderilir.
 - Görüntüler yüklenmeden önce telefonda küçültülür.
 - Model en düşük düşünme düzeyinde çalışır ve kısa bir formatta yanıt verir.
-- JSON ve Claude tarifleri AI'a hiç gitmez.
+- JSON, Claude tarifleri ve Mutfağım'a yazdıkların AI'a hiç gitmez.
 
 Her isteğin token sayısı ve tahmini tutarı sunucu günlüğüne yazılır (Vercel > Logs, "AI import"). Model ve fiyatlar `server/extract.ts` dosyasında.
 
@@ -95,7 +97,7 @@ Her isteğin token sayısı ve tahmini tutarı sunucu günlüğüne yazılır (V
 1. **Tarif defteri** (tamamlandı)
 2. **"Şu malzemeleri kullan"** (tamamlandı)
 3. **AI ile içe aktarma** (tamamlandı)
-4. **Mutfak envanteri:** fiş fotoğrafı, serbest metin veya elle giriş; "mutfaktakileri kullan" ve pişirince stoktan düşme.
+4. **Mutfak envanteri** (tamamlandı)
 5. **"Yarın ne yesem?":** önceden hazırlık isteyen tarifleri öne çıkarır, evdeki eksikleri yarının alışveriş listesine ekler ve hazırlığa ne zaman başlanacağını söyler.
 6. **AI ile uyarlama:** uygun tarif çıkmazsa en yakın tarifi en az değişiklikle uyarlar.
 7. **Ortak kullanım:** kişisel hesaplar, ortak envanter, tarif paylaşma.

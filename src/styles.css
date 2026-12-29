@@ -125,9 +125,20 @@ details { margin-bottom: 1.5rem; }
 .duration input { width: 3.6rem; margin: 0; text-align: center; }
 .login { max-width: 24rem; padding-top: 20vh; }
 .paste-box { max-height: 40vh; margin-top: 0.3rem; font-weight: 400; }
-.button.wide + input[type='search'] { margin-top: 0.75rem; }
 .add-row { display: flex; gap: 0.5rem; }
 .chip.suggestion { border-style: dashed; }
 .missing { font-weight: 600; }
 .missing.none { color: var(--primary); }
 summary { cursor: pointer; min-height: 2.75rem; display: list-item; padding: 0.6rem 0; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+.check input { width: 1.4rem; min-height: 1.4rem; height: 1.4rem; margin: 0; flex-shrink: 0; accent-color: var(--primary); }
+.kitchen { list-style: none; padding: 0; margin: 0.75rem 0; }
+.kitchen li { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.kitchen-item { font: inherit; color: inherit; background: none; border: 0; flex: 1; min-width: 0; min-height: 3.25rem; padding: 0.4rem 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; text-align: left; cursor: pointer; }
+.kitchen b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.kitchen-edit { flex: 1; min-width: 0; }
+.kitchen-edit .ingredient-row { border: 0; }
+.uses li { display: block; padding: 0.75rem 0 0.25rem; }
+.review { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+[aria-invalid='true'] { border-color: var(--danger); }
+.review .ingredient-row + .button { margin-bottom: 0; }

@@ -63,3 +63,16 @@ test('Vercel entry point forwards requests to the app', async () => {
   expect(y.status).toBe(503);
   expect((await y.json()).error).toContain('APP_PASSWORD');
 });
+
+test('keeps the kitchen inventory', async () => {
+  expect((await send('POST', '/inventory', {})).status).toBe(401);
+  const c = await login();
+  const item = (id: string, amount: number | null) => ({ id, name: `süt ${id}`, amount, unit: 'l' });
+  await send('POST', '/inventory', { save: [item('a', 1), item('b', null)] }, c);
+  const y = await send('POST', '/inventory', { save: [item('a', 0.5)], remove: ['b'] }, c);
+  expect((await y.json()).inventory).toEqual([item('a', 0.5)]);
+  expect((await send('POST', '/inventory', { save: [item('a', -1)], remove: ['a'] }, c)).status).toBe(400);
+  expect((await (await send('GET', '/recipes', undefined, c)).json()).inventory).toEqual([item('a', 0.5)]);
+  expect((await (await send('POST', '/inventory', { remove: ['a'] }, c)).json()).inventory).toEqual([]);
+  expect((await send('POST', '/inventory/extract', { images: [] }, c)).status).toBe(503);
+});

@@ -38,8 +38,8 @@ function setup(reply: { status?: number; stop_reason?: string; answer?: unknown 
     },
   });
   const app = createApp({ db: localDatabase, production: false, anthropic, loadPage: async () => page });
-  const extract = async (body: unknown) => {
-    const r = await app.request('/api/recipes/extract', { method: 'POST', body: JSON.stringify(body) });
+  const extract = async (body: unknown, path = '/recipes/extract') => {
+    const r = await app.request(`/api${path}`, { method: 'POST', body: JSON.stringify(body) });
     return { status: r.status, body: await r.json() };
   };
   return { requests, extract };
@@ -125,4 +125,12 @@ test('filters tags: any within a group, every group', () => {
   expect(matchesTags(recipe, ['Salata', 'Balık'])).toBe(false);
   expect(matchesTags(recipe, ['akşam', 'pratik'])).toBe(false);
   expect(groupTags(recipe).map((g) => [g.name, g.tags])).toEqual([['Tür', ['Salata']], ['Ana malzeme', ['tavuk']], ['Diğer', ['akşam']]]);
+});
+
+test('reads groceries from a receipt', async () => {
+  const image = { images: [{ type: 'image/jpeg', data: 'QUJD' }] };
+  const { extract } = setup({ answer: { items: [{ name: 'süt', amount: 2, unit: 'l' }, { name: 'yumurta', amount: 15, unit: 'piece' }, { name: ' ', amount: 1, unit: 'g' }, { name: 'maydanoz', amount: 0, unit: 'bunch' }] } });
+  const r = await extract(image, '/inventory/extract');
+  expect(r.body.items.map((i: any) => [i.name, i.amount, i.unit])).toEqual([['süt', 2, 'l'], ['yumurta', 15, ''], ['maydanoz', null, 'bunch']]);
+  expect((await setup({ answer: { items: [] } }).extract(image, '/inventory/extract')).body.error).toContain('yiyecek bulunamadı');
 });

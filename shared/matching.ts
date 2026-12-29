@@ -1,5 +1,6 @@
 import type { Recipe } from './recipe.js';
 import { normalizeText } from './text.js';
+import { convertIngredient, type Unit } from './units.js';
 
 /*
  * Matches the ingredients at hand with recipe ingredients, without AI.
@@ -107,43 +108,79 @@ export function plainNames(name: string): string[] {
 
 export const sameIngredient = (a: string, b: string) => matches(toTerm(a), toTerm(b));
 
+/** Something at home; the amount is null when it is not known */
+export interface Stock { name: string; amount: number | null; unit: Unit }
+
+/** Items that can be used for a recipe ingredient, closest name first. Single: they all stand for the one thing asked for. */
+export function findStock<T extends Stock>(name: string, stock: T[]): { items: T[]; single: boolean } {
+  const options = split(name).map((parts) => ({ single: parts.length === 1, parts: parts.map((p) => stock.filter((s) => matches(toTerm(s.name), toTerm(p)))) }));
+  const best = options.find((o) => o.parts.every((p) => p.length)) ?? options.find((o) => o.parts.some((p) => p.length));
+  if (!best) return { items: [], single: false };
+  const exact = (s: T) => Number(plainNames(name).some((p) => normalizeText(p) === normalizeText(s.name)));
+  return { items: [...new Set(best.parts.flat())].sort((a, b) => exact(b) - exact(a)), single: best.single };
+}
+
+/** True only when every amount is known and they do not add up to what the recipe asks for */
+function isShort(need: { name: string; amount: number | null; unit: Unit }, stock: Stock[]): boolean {
+  if (need.amount === null) return false;
+  let share = 0;
+  for (const s of stock) {
+    const wanted = s.amount === null ? null : convertIngredient(need.amount, need.unit, s.unit, [need.name, s.name]);
+    if (wanted === null) return false;
+    share += s.amount! / wanted;
+  }
+  return share < 0.95;
+}
+
 export interface Match {
   recipe: Recipe;
   /** Names from the user's list that this recipe uses */
   used: string[];
+  /** At home, but less than the recipe asks for */
+  short: string[];
   /** Recipe ingredients the user still needs */
   missing: string[];
 }
 
 /** Recipes that use something from `onHand`, fewest missing ingredients first */
-export function matchRecipes(recipes: Recipe[], onHand: string[], staples: string[]): Match[] {
-  const have = onHand.map((name) => ({ name, term: toTerm(name) }));
+export function matchRecipes(recipes: Recipe[], onHand: (string | Stock)[], staples: string[]): Match[] {
+  const have = onHand.map((x): Stock & { term: Term } => (typeof x === 'string' ? { name: x, amount: null, unit: '', term: toTerm(x) } : { ...x, term: toTerm(x.name) }));
   const stapleTerms = staples.map(toTerm);
   return recipes
     .map((recipe): Match => {
       const used = new Set<string>();
       const missing = new Set<string>();
-      for (const { name } of recipe.ingredients) {
+      const short = new Set<string>();
+      for (const ingredient of recipe.ingredients) {
+        const { name } = ingredient;
         let found = false;
+        let enough = false;
         for (const alternative of split(name)) {
-          const hits: string[] = [];
+          const hits: typeof have = [];
+          let staple = false;
           const complete = alternative.every((part) => {
             const term = toTerm(part);
-            const own = have.filter((h) => matches(h.term, term)).map((h) => h.name);
+            const own = have.filter((h) => matches(h.term, term));
             hits.push(...own);
-            return own.length > 0 || stapleTerms.some((s) => matches(s, term));
+            const always = stapleTerms.some((s) => matches(s, term));
+            staple ||= always;
+            return own.length > 0 || always;
           });
           if (complete) {
             found = true;
-            hits.forEach((h) => used.add(h));
+            enough ||= staple || alternative.length > 1 || !isShort(ingredient, hits);
+            hits.forEach((h) => used.add(h.name));
           }
         }
-        if (!found && !OPTIONAL.test(normalizeText(name))) missing.add(name.replace(/\([^)]*\)/g, '').split(',')[0]!.trim() || name);
+        const label = name.replace(/\([^)]*\)/g, '').split(',')[0]!.trim() || name;
+        if (OPTIONAL.test(normalizeText(name))) continue;
+        if (!found) missing.add(label);
+        else if (!enough) short.add(label);
       }
-      return { recipe, used: [...used], missing: [...missing] };
+      return { recipe, used: [...used], short: [...short], missing: [...missing] };
     })
     .filter((m) => m.used.length > 0)
-    .sort((a, b) => a.missing.length - b.missing.length || b.used.length - a.used.length || a.recipe.title.localeCompare(b.recipe.title, 'tr'));
+    .sort((a, b) => a.missing.length - b.missing.length || a.short.length - b.short.length || b.used.length - a.used.length || a.recipe.title.localeCompare(b.recipe.title, 'tr'));
 }
 
 /** Ingredient names from the saved recipes, most common first, without the ones already listed */

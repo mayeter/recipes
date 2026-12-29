@@ -42,7 +42,10 @@ export function RecipeList() {
         </section>
       ) : (
         <>
-          <Link to="/use-ingredients" className="button wide">Elimdekilerle ne yapabilirim?</Link>
+          <div className="actions">
+            <Link to="/use-ingredients" className="button">Ne pişirsem?</Link>
+            <Link to="/kitchen" className="button">Mutfağım</Link>
+          </div>
           <input type="search" aria-label="Tarif ara" placeholder="Tarif veya malzeme ara" value={query} onChange={(e) => updateFilters(e.target.value, selected)} />
           {tags.map((g) => (
             <div key={g.name} className="chips scroll" role="group" aria-label={`Etiket filtresi: ${g.name}`}>

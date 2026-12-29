@@ -5,6 +5,7 @@ import { prepDuration, ingredientAmount, formatDuration, type Step, type ViewOpt
 import { StepText } from '../components/StepText.js';
 import { StepTimer } from '../components/Timers.js';
 import { storage } from '../lib/api.js';
+import { planCooking } from '../../shared/inventory.js';
 import { useStore } from '../lib/store.js';
 import { CookingMode } from './CookingMode.js';
 
@@ -27,7 +28,7 @@ export function RecipeScreen() {
 }
 
 function Content({ recipe }: { recipe: Recipe }) {
-  const { remove } = useStore();
+  const { remove, inventory } = useStore();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [mode, setMode] = useState<MeasureMode>(() => storage.read('measure-mode', 'original'));
@@ -48,9 +49,15 @@ function Content({ recipe }: { recipe: Recipe }) {
     }, { replace: !push });
   const setServings = (n: number) => setView({ servings: String(n) });
 
+  const cooked = `/recipes/${recipe.id}/cooked?servings=${servings}`;
+  const finish = () => {
+    if (planCooking(recipe, 1, inventory).length) void navigate(cooked, { replace: true });
+    else setView({ step: null });
+  };
+
   const stepNumber = Number(params.get('step'));
   if (params.has('step') && recipe.steps[stepNumber - 1]) {
-    return <CookingMode recipe={recipe} view={view} order={stepNumber} setOrder={(n) => setView({ step: String(n) })} close={() => setView({ step: null })} />;
+    return <CookingMode recipe={recipe} view={view} order={stepNumber} setOrder={(n) => setView({ step: String(n) })} close={() => setView({ step: null })} finish={finish} />;
   }
 
   const steps = (title: string, list: Step[]) => list.length > 0 && (
@@ -110,6 +117,8 @@ function Content({ recipe }: { recipe: Recipe }) {
       {steps('Hazırlık', prep)}
       {steps('Pişirme', cook)}
       {recipe.notes && <section><h2>Notlar</h2><p className="notes">{recipe.notes}</p></section>}
+
+      {inventory.length > 0 && <Link to={cooked} className="button wide">Pişirdim, mutfaktan düş</Link>}
 
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button danger" onClick={async () => {

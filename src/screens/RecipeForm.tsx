@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { UNITS, UNIT_CODES, unitInfo, parseAmount, formatAmount, type Unit } from '../../shared/units.js';
+import { amountForInput, parseAmount, type Unit } from '../../shared/units.js';
 import { references, formatErrors, RecipeSchema, createId, type Ingredient, type Recipe } from '../../shared/recipe.js';
 import { sameTag, TAG_GROUPS } from '../../shared/tags.js';
 import { StepText } from '../components/StepText.js';
+import { UnitSelect } from '../components/UnitSelect.js';
 import { storage } from '../lib/api.js';
 import { useStore } from '../lib/store.js';
 
@@ -30,7 +31,7 @@ function toDraft(t?: Recipe): Draft {
     servings: String(t.servings),
     tags: t.tags.join(', '),
     ingredients: t.ingredients.map((m) => {
-      const formatted = m.amount === null ? '' : amountForInput(m.amount, m.unit);
+      const formatted = amountForInput(m.amount, m.unit);
       return { ...m, amount: formatted, initialAmount: m.amount, initialText: formatted };
     }),
     steps: t.steps.map((a) => ({
@@ -38,13 +39,6 @@ function toDraft(t?: Recipe): Draft {
       hours: y(Math.floor((a.duration ?? 0) / 3600)), minutes: y(Math.floor(((a.duration ?? 0) % 3600) / 60)), seconds: y((a.duration ?? 0) % 60),
     })),
   };
-}
-
-/** "½" when the fraction is exact, otherwise a decimal: the input never shows a rounded value */
-function amountForInput(n: number, b: Unit): string {
-  const formatted = formatAmount(n, b);
-  const parsed = parseAmount(formatted);
-  return parsed && Math.abs(parsed - n) < 0.001 ? formatted : String(Math.round(n * 1000) / 1000).replace('.', ',');
 }
 
 function parseDraft(t: Draft): { recipe?: Recipe; errors: string[] } {
@@ -199,15 +193,7 @@ function Content({ recipe, isNew = false, fromAi = false }: { recipe: Recipe | u
           <fieldset key={m.id} className="ingredient-row" aria-label={`Malzeme ${i + 1}`}>
             <input className="name" aria-label="Malzeme adı" placeholder="Malzeme" value={m.name} onChange={(e) => ingredient(i, { name: e.target.value })} />
             <input className="amount" aria-label="Miktar" placeholder="Miktar" autoComplete="off" value={m.amount} onChange={(e) => ingredient(i, { amount: e.target.value })} />
-            <select aria-label="Birim" value={m.unit} onChange={(e) => ingredient(i, { unit: e.target.value as Unit })}>
-              {[false, true].map((foreign) => (
-                <optgroup key={String(foreign)} label={foreign ? 'Yabancı ölçüler' : 'Ölçüler'}>
-                  {UNIT_CODES.filter((b) => Boolean(unitInfo(b).foreign) === foreign).map((b) => (
-                    <option key={b} value={b}>{UNITS[b].name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <UnitSelect value={m.unit} onChange={(unit) => ingredient(i, { unit })} />
             <RowButtons itemLabel="Malzemeyi" i={i} count={t.ingredients.length} move={(y) => update({ ingredients: move(t.ingredients, i, y) })} remove={() => removeIngredient(i)} />
           </fieldset>
         ))}

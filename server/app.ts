@@ -3,9 +3,10 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
-import { formatErrors, parseImport, RecipeSchema, type Recipe } from '../shared/recipe.js';
+import type { InventoryItem } from '../shared/inventory.js';
+import { formatErrors, IngredientSchema, parseImport, RecipeSchema, type Recipe } from '../shared/recipe.js';
 import type { Query } from './database.js';
-import { extractRecipe, ImageSchema, MAX_TEXT, type RecipeSource } from './extract.js';
+import { extractItems, extractRecipe, ImageSchema, MAX_TEXT, type RecipeSource } from './extract.js';
 import { fetchPage, ImportError, recipeText } from './page.js';
 
 const SESSION_COOKIE = 'session';
@@ -28,6 +29,12 @@ const ExtractSchema = z.union([
   z.object({ text: z.string().trim().min(1) }),
   z.object({ images: z.array(ImageSchema).min(1).max(6) }),
 ]);
+
+const ReceiptSchema = z.object({ images: z.array(ImageSchema).min(1).max(6) });
+const InventoryChangeSchema = z.object({
+  save: z.array(IngredientSchema).max(500).default([]),
+  remove: z.array(z.string().max(40)).max(500).default([]),
+});
 
 /** Uses ANTHROPIC_API_KEY; one retry and a short timeout, since someone is waiting for the answer */
 export const anthropicFromEnv = () =>
@@ -87,11 +94,14 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
     return c.json({ ok: true });
   });
 
-  app.use('/recipes/*', async (c, next) => (hasSession(c) ? next() : c.json({ error: 'Giriş gerekli' }, 401)));
+  for (const path of ['/recipes/*', '/inventory/*']) {
+    app.use(path, async (c, next) => (hasSession(c) ? next() : c.json({ error: 'Giriş gerekli' }, 401)));
+  }
 
   app.get('/recipes', async (c) => {
-    const rows = await (await db())('SELECT data FROM recipes ORDER BY updated_at DESC, id');
-    return c.json({ recipes: rows.map((s) => s.data as Recipe), passwordProtected: Boolean(password) });
+    const query = await db();
+    const [rows, inventory] = await Promise.all([query('SELECT data FROM recipes ORDER BY updated_at DESC, id'), readInventory(query)]);
+    return c.json({ recipes: rows.map((s) => s.data as Recipe), inventory, passwordProtected: Boolean(password) });
   });
 
   app.put('/recipes/:id', async (c) => {
@@ -115,23 +125,37 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
     if (!anthropic) return c.json({ error: 'AI ile içe aktarma için sunucuda ANTHROPIC_API_KEY ayarı gerekli.' }, 503);
     const body = ExtractSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'Link, metin ya da en fazla 6 görüntü gönder.' }, 400);
-    try {
+    return aiAnswer(c, async () => {
       const source: RecipeSource = 'url' in body.data ? { text: recipeText(await loadPage(body.data.url)) } : body.data;
       if ('text' in source && !source.text) throw new ImportError('Bu sayfada okunabilir metin yok. Ekran görüntüsünü yükle.');
       if ('text' in source && source.text.length > MAX_TEXT) throw new ImportError('Bu metin çok uzun. Yalnızca tarif kısmını kopyalayıp yapıştır.');
       const recipe = await extractRecipe(anthropic, source);
       if ('url' in body.data) recipe.notes = [recipe.notes, `Kaynak: ${body.data.url}`].filter(Boolean).join('\n');
-      return c.json({ recipe });
-    } catch (e) {
-      if (e instanceof ImportError) return c.json({ error: e.message }, 422);
-      if (!(e instanceof Anthropic.APIError)) throw e;
-      console.error(e);
-      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-        return c.json({ error: 'API anahtarı kabul edilmedi. Vercel\'deki ANTHROPIC_API_KEY ayarını kontrol et.' }, 502);
-      }
-      if (e instanceof Anthropic.BadRequestError) return c.json({ error: 'AI isteği kabul etmedi. Claude Console\'da bakiye ve harcama sınırını kontrol et.' }, 502);
-      return c.json({ error: 'AI şu an yanıt vermiyor. Biraz sonra yeniden dene.' }, 502);
-    }
+      return { recipe };
+    });
+  });
+
+  /** Saves and removes in one go, so cooking never updates only half of the kitchen */
+  app.post('/inventory', async (c) => {
+    const change = InventoryChangeSchema.safeParse(await c.req.json().catch(() => null));
+    if (!change.success) return c.json({ error: formatErrors(change.error).join('\n') }, 400);
+    const query = await db();
+    await query(
+      `WITH removed AS (DELETE FROM inventory WHERE id IN (SELECT jsonb_array_elements_text($2::jsonb)))
+       INSERT INTO inventory (id, data)
+       SELECT t->>'id', t FROM jsonb_array_elements($1::jsonb) AS t
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+      [JSON.stringify(change.data.save), JSON.stringify(change.data.remove)],
+    );
+    return c.json({ inventory: await readInventory(query) });
+  });
+
+  /** Reads a receipt or groceries. Nothing is saved; the user checks the list first. */
+  app.post('/inventory/extract', async (c) => {
+    if (!anthropic) return c.json({ error: 'Fotoğraf okumak için sunucuda ANTHROPIC_API_KEY ayarı gerekli.' }, 503);
+    const body = ReceiptSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'En fazla 6 görüntü gönder.' }, 400);
+    return aiAnswer(c, async () => ({ items: await extractItems(anthropic, body.data.images) }));
   });
 
   app.delete('/recipes/:id', async (c) => {
@@ -140,6 +164,25 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
   });
 
   return app;
+}
+
+const readInventory = async (query: Query) =>
+  (await query('SELECT data FROM inventory ORDER BY id')).map((s) => s.data as InventoryItem);
+
+/** Runs a job that calls Claude and explains failures in words the user can act on */
+async function aiAnswer(c: Context, job: () => Promise<object>) {
+  try {
+    return c.json(await job());
+  } catch (e) {
+    if (e instanceof ImportError) return c.json({ error: e.message }, 422);
+    if (!(e instanceof Anthropic.APIError)) throw e;
+    console.error(e);
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+      return c.json({ error: 'API anahtarı kabul edilmedi. Vercel\'deki ANTHROPIC_API_KEY ayarını kontrol et.' }, 502);
+    }
+    if (e instanceof Anthropic.BadRequestError) return c.json({ error: 'AI isteği kabul etmedi. Claude Console\'da bakiye ve harcama sınırını kontrol et.' }, 502);
+    return c.json({ error: 'AI şu an yanıt vermiyor. Biraz sonra yeniden dene.' }, 502);
+  }
 }
 
 /** A single query, so either every recipe is saved or none */

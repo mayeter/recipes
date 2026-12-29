@@ -50,6 +50,7 @@ export const UNIT_ALIASES = new Map<string, Unit>([
   ['tsp', 'ck'], ['teaspoon', 'ck'], ['teaspoons', 'ck'], ['cay kasigi', 'ck'],
   ['tbsp', 'yk'], ['tablespoon', 'yk'], ['tablespoons', 'yk'],
   ['cups', 'cup'], ['fl oz', 'floz'], ['ounces', 'oz'], ['lbs', 'lb'], ['pounds', 'lb'],
+  ['kilo', 'kg'], ['gr', 'g'], ['lt', 'l'], ['tane', ''], ['bas', ''], ['kutu', 'package'], ['poset', 'package'], ['kavanoz', 'package'], ['sise', 'package'],
   ['cloves', 'clove'], ['bunches', 'bunch'], ['pinches', 'pinch'], ['slices', 'slice'], ['packages', 'package'],
 ]);
 
@@ -78,10 +79,15 @@ const DENSITIES: [string[], number][] = [
   [['yulaf', 'oats'], 0.38],
 ];
 
-function density(name: string): number | null {
+/** Only for counting stock: recipes keep showing these liquids in ml */
+const LIQUID_DENSITIES: [string[], number][] = [
+  [['yogurt', 'yogurdu', 'sut', 'sutu', 'krema', 'kremasi', 'salca', 'salcasi', 'sirke', 'sirkesi', 'su', 'suyu', 'ayran', 'kefir'], 1.03],
+];
+
+function density(name: string, table = DENSITIES): number | null {
   // Match whole words so "un" (flour) does not match inside "yunan"
   const text = ` ${normalizeText(name).replace(/[^a-z0-9]+/g, ' ')} `;
-  for (const [names, d] of DENSITIES) {
+  for (const [names, d] of table) {
     if (names.some((a) => text.includes(` ${a} `) || (a.endsWith('seker') && text.includes(` ${a}i `)))) return d;
   }
   return null;
@@ -94,6 +100,42 @@ export function convert(amount: number, source: Unit, target: Unit): number | nu
   if (source === target) return amount;
   if (a.dimension !== b.dimension || a.dimension === 'count') return null;
   return (amount * a.factor) / b.factor;
+}
+
+/** Average weight in grams of one piece; shops sell by weight what recipes count */
+const PIECE_WEIGHTS: [string, number][] = [
+  ['ceri domates', 15], ['kiraz domates', 15], ['sogan', 110], ['domates', 120], ['patates', 150], ['havuc', 80], ['limon', 100],
+  ['kabak', 200], ['patlican', 250], ['salatalik', 130], ['pancar', 130], ['elma', 170], ['armut', 170], ['muz', 120], ['portakal', 180],
+  ['kapya biber', 120], ['dolmalik biber', 60], ['sivri biber', 15], ['avokado', 170], ['yumurta', 55], ['sarimsak', 40],
+];
+const GARLIC_CLOVE = 4;
+
+function pieceWeight(name: string, unit: Unit): number | null {
+  // Only the noun itself counts: "kuru soğan, doğranmış" but not "yeşil soğan" or "domates salçası"
+  const text = normalizeText(name.replace(/\([^)]*\)/g, ' ').split(',')[0]!).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (/\b(yesil|taze) sogan$|\btatli patates$|\bkuru domates$/.test(text)) return null;
+  if (unit === 'clove') return /\bsarimsak$/.test(text) ? GARLIC_CLOVE : null;
+  return unit === '' ? (PIECE_WEIGHTS.find(([n]) => ` ${text}`.endsWith(` ${n}`))?.[1] ?? null) : null;
+}
+
+function grams(unit: Unit, name: string): number | null {
+  const { dimension, factor } = unitInfo(unit);
+  if (dimension === 'weight') return factor;
+  if (dimension === 'count') return pieceWeight(name, unit);
+  const d = density(name) ?? density(name, LIQUID_DENSITIES);
+  return d === null ? null : factor * d;
+}
+
+/** Like convert, but also crosses dimensions with average weights. `names` are spellings of the same ingredient. */
+export function convertIngredient(amount: number, source: Unit, target: Unit, names: string[]): number | null {
+  const exact = convert(amount, source, target);
+  if (exact !== null) return exact;
+  for (const name of names) {
+    const a = grams(source, name);
+    const b = grams(target, name);
+    if (a !== null && b !== null) return (amount * a) / b;
+  }
+  return null;
 }
 
 export function adaptMeasure(amount: number, unit: Unit, name: string, mode: MeasureMode): Measure {
@@ -150,6 +192,14 @@ function toFraction(value: number): string {
   for (const k of FRACTIONS) if (Math.abs(k[0] - remaining) < Math.abs(nearest[0] - remaining)) nearest = k;
   if (nearest[0] === 1) whole += 1;
   return `${whole || ''}${nearest[1]}` || '0';
+}
+
+/** "½" when the fraction is exact, otherwise a decimal: an input never shows a rounded value */
+export function amountForInput(n: number | null, unit: Unit): string {
+  if (n === null) return '';
+  const formatted = formatAmount(n, unit);
+  const parsed = parseAmount(formatted);
+  return parsed && Math.abs(parsed - n) < 0.001 ? formatted : String(Math.round(n * 1000) / 1000).replace('.', ',');
 }
 
 const FRACTION_CHARS: Record<string, number> = {

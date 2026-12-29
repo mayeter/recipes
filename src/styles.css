@@ -142,3 +142,23 @@ summary { cursor: pointer; min-height: 2.75rem; display: list-item; padding: 0.6
 .review { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
 [aria-invalid='true'] { border-color: var(--danger); }
 .review .ingredient-row + .button { margin-bottom: 0; }
+.home-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 1rem 0; }
+.home-links .button { padding-inline: 0.4rem; }
+.plans { list-style: none; margin: 0.75rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.plans li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--notice-bg); border-radius: 10px; padding: 0.5rem 0.25rem 0.5rem 1rem; }
+.plans a { flex: 1; min-width: 0; text-decoration: none; }
+.plans small { display: block; }
+.plan-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.plan-options label { font-weight: 600; }
+.plan-options input { font-weight: 400; margin-top: 0.3rem; }
+.plan-item { padding-bottom: 0.9rem; }
+.plan-item .button { margin-bottom: 0.2rem; }
+.shopping { list-style: none; margin: 0.5rem 0 1.5rem; padding: 0; }
+.shopping li { display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border); }
+.shopping .check { flex: 1; min-width: 0; min-height: 3.25rem; padding: 0.4rem 0; }
+.shopping .check > span { flex: 1; min-width: 0; }
+.shopping small { display: block; color: var(--muted); }
+.shopping b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.shopping .check:has(:checked) > span { text-decoration: line-through; color: var(--muted); }
+.shopping li:has(select) { flex-wrap: wrap; }
+.shopping select { order: 1; height: 3rem; flex: 0 0 100%; margin-bottom: 0.6rem; }

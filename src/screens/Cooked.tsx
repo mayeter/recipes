@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { planCooking, type Use } from '../../shared/inventory.js';
+import { findPlan } from '../../shared/planning.js';
 import type { Recipe } from '../../shared/recipe.js';
 import { useStore } from '../lib/store.js';
 import { amountText } from './Kitchen.js';
@@ -14,7 +15,8 @@ export function Cooked() {
 }
 
 function Content({ recipe }: { recipe: Recipe }) {
-  const { inventory, changeInventory } = useStore();
+  const { inventory, plans, change } = useStore();
+  const [plan] = useState(() => findPlan(plans, recipe.id));
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const servings = Number(params.get('servings')) || recipe.servings;
@@ -29,11 +31,12 @@ function Content({ recipe }: { recipe: Recipe }) {
   const confirm = async () => {
     setBusy(true);
     try {
-      await changeInventory({
+      if (uses.length) await change('inventory', {
         save: uses.filter((u) => choice(u) === 'deduct').map((u) => ({ ...u.item, amount: u.left })),
         remove: uses.filter((u) => choice(u) === 'gone').map((u) => u.item.id),
       });
-      void navigate('/kitchen', { replace: true });
+      if (plan) await change('plans', { remove: [plan.id] });
+      void navigate(uses.length ? '/kitchen' : '/', { replace: true });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -47,7 +50,10 @@ function Content({ recipe }: { recipe: Recipe }) {
       {uses.length === 0 ? (
         <>
           <p>Bu tarifin malzemeleri mutfak listende yok, düşülecek bir şey de yok.</p>
-          <Link to="/kitchen" className="button">Mutfağıma git</Link>
+          {plan
+            ? <button className="button primary wide" disabled={busy} onClick={() => void confirm()}>Plandan çıkar</button>
+            : <Link to="/kitchen" className="button">Mutfağıma git</Link>}
+          {error && <p className="error" role="alert">{error}</p>}
         </>
       ) : (
         <>

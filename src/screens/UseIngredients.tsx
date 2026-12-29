@@ -4,10 +4,10 @@ import type { InventoryItem } from '../../shared/inventory.js';
 import { matchRecipes, suggestIngredients } from '../../shared/matching.js';
 import { formatDuration, prepDuration } from '../../shared/recipe.js';
 import { normalizeText } from '../../shared/text.js';
+import { readStaples } from '../lib/staples.js';
 import { storage } from '../lib/api.js';
 import { useStore } from '../lib/store.js';
 
-const DEFAULT_STAPLES = ['su', 'tuz', 'karabiber'];
 const MAX_SUGGESTIONS = 12;
 const NOTHING: InventoryItem[] = [];
 /** Once something is chosen, leave room for the results on a phone */
@@ -16,7 +16,7 @@ const FEWER_SUGGESTIONS = 5;
 export function UseIngredients() {
   const { recipes, inventory } = useStore();
   const [onHand, setOnHand] = useState<string[]>(() => storage.read('on-hand', []));
-  const [staples, setStaples] = useState<string[]>(() => storage.read('staples', DEFAULT_STAPLES));
+  const [staples, setStaples] = useState<string[]>(() => readStaples());
   const [withKitchen, setWithKitchen] = useState(() => storage.read('with-kitchen', true));
   const [text, setText] = useState('');
 

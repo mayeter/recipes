@@ -6,6 +6,7 @@ import { StepText } from '../components/StepText.js';
 import { StepTimer } from '../components/Timers.js';
 import { storage } from '../lib/api.js';
 import { planCooking } from '../../shared/inventory.js';
+import { findPlan } from '../../shared/planning.js';
 import { useStore } from '../lib/store.js';
 import { CookingMode } from './CookingMode.js';
 
@@ -28,7 +29,7 @@ export function RecipeScreen() {
 }
 
 function Content({ recipe }: { recipe: Recipe }) {
-  const { remove, inventory } = useStore();
+  const { remove, inventory, plans } = useStore();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [mode, setMode] = useState<MeasureMode>(() => storage.read('measure-mode', 'original'));
@@ -51,7 +52,7 @@ function Content({ recipe }: { recipe: Recipe }) {
 
   const cooked = `/recipes/${recipe.id}/cooked?servings=${servings}`;
   const finish = () => {
-    if (planCooking(recipe, 1, inventory).length) void navigate(cooked, { replace: true });
+    if (planCooking(recipe, 1, inventory).length || findPlan(plans, recipe.id)) void navigate(cooked, { replace: true });
     else setView({ step: null });
   };
 

@@ -5,6 +5,8 @@ import { TimerBar } from './components/Timers.js';
 import { Cooked } from './screens/Cooked.js';
 import { Kitchen } from './screens/Kitchen.js';
 import { Settings } from './screens/Settings.js';
+import { PlanMeal } from './screens/PlanMeal.js';
+import { Shopping } from './screens/Shopping.js';
 import { ImportRecipe } from './screens/ImportRecipe.js';
 import { RecipeForm } from './screens/RecipeForm.js';
 import { Login } from './screens/Login.js';
@@ -35,6 +37,8 @@ function App() {
             <Route path="/recipes/:id" element={<RecipeScreen />} />
             <Route path="/recipes/:id/edit" element={<RecipeForm />} />
             <Route path="/recipes/:id/cooked" element={<Cooked />} />
+            <Route path="/plan" element={<PlanMeal />} />
+            <Route path="/shopping" element={<Shopping />} />
             <Route path="/kitchen" element={<Kitchen />} />
             <Route path="/use-ingredients" element={<UseIngredients />} />
             <Route path="/settings" element={<Settings />} />

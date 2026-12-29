@@ -2,6 +2,9 @@ export type Row = Record<string, unknown>;
 /** Small interface shared by Neon and PGlite */
 export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>;
 
+/** Small shared lists that are loaded together and changed item by item */
+export const COLLECTIONS = ['inventory', 'shopping', 'plans'] as const;
+
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS recipes (
     id text PRIMARY KEY,
@@ -9,11 +12,11 @@ const TABLES = [
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
-  `CREATE TABLE IF NOT EXISTS inventory (
+  ...COLLECTIONS.map((name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id text PRIMARY KEY,
     data jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
-  )`,
+  )`),
   `CREATE TABLE IF NOT EXISTS login_attempts (
     ip text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()

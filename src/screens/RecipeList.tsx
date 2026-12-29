@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { groupTags, sameTag } from '../../shared/tags.js';
 import { normalizeText } from '../../shared/text.js';
 import { prepDuration, formatDuration, searchRecipes } from '../../shared/recipe.js';
+import { Plans } from '../components/Plans.js';
 import { useStore } from '../lib/store.js';
 
 export function RecipeList() {
@@ -42,10 +43,13 @@ export function RecipeList() {
         </section>
       ) : (
         <>
-          <div className="actions">
+          <Plans />
+          <nav className="home-links" aria-label="Mutfak">
             <Link to="/use-ingredients" className="button">Ne pişirsem?</Link>
+            <Link to="/plan" className="button">Yarın ne yesem?</Link>
             <Link to="/kitchen" className="button">Mutfağım</Link>
-          </div>
+            <Link to="/shopping" className="button">Alışveriş</Link>
+          </nav>
           <input type="search" aria-label="Tarif ara" placeholder="Tarif veya malzeme ara" value={query} onChange={(e) => updateFilters(e.target.value, selected)} />
           {tags.map((g) => (
             <div key={g.name} className="chips scroll" role="group" aria-label={`Etiket filtresi: ${g.name}`}>

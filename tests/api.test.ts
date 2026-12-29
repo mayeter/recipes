@@ -70,9 +70,20 @@ test('keeps the kitchen inventory', async () => {
   const item = (id: string, amount: number | null) => ({ id, name: `süt ${id}`, amount, unit: 'l' });
   await send('POST', '/inventory', { save: [item('a', 1), item('b', null)] }, c);
   const y = await send('POST', '/inventory', { save: [item('a', 0.5)], remove: ['b'] }, c);
-  expect((await y.json()).inventory).toEqual([item('a', 0.5)]);
+  expect((await y.json()).items).toEqual([item('a', 0.5)]);
   expect((await send('POST', '/inventory', { save: [item('a', -1)], remove: ['a'] }, c)).status).toBe(400);
   expect((await (await send('GET', '/recipes', undefined, c)).json()).inventory).toEqual([item('a', 0.5)]);
-  expect((await (await send('POST', '/inventory', { remove: ['a'] }, c)).json()).inventory).toEqual([]);
+  expect((await (await send('POST', '/inventory', { remove: ['a'] }, c)).json()).items).toEqual([]);
   expect((await send('POST', '/inventory/extract', { images: [] }, c)).status).toBe(503);
+});
+
+test('keeps plans and the shopping list', async () => {
+  expect((await send('POST', '/plans', {})).status).toBe(401);
+  expect((await send('POST', '/shopping', {})).status).toBe(401);
+  const c = await login();
+  const plan = { id: 'p', recipeId: 'a', date: '2026-12-30', time: '19:00', servings: 4 };
+  expect((await (await send('POST', '/plans', { save: [plan] }, c)).json()).items).toEqual([plan]);
+  expect((await send('POST', '/plans', { save: [{ ...plan, date: 'yarın' }] }, c)).status).toBe(400);
+  await send('POST', '/shopping', { save: [{ id: 's', name: 'ekmek' }] }, c);
+  expect(await (await send('GET', '/recipes', undefined, c)).json()).toMatchObject({ plans: [plan], shopping: [{ name: 'ekmek' }] });
 });

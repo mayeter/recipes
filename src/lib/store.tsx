@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { InventoryItem } from '../../shared/inventory.js';
+import type { Plan } from '../../shared/planning.js';
 import type { Recipe } from '../../shared/recipe.js';
 import { api, ApiError } from './api.js';
 
 const CACHE_NAME = 'recipe-data';
 const RECIPES_URL = '/offline/recipes.json';
-const INVENTORY_URL = '/offline/inventory.json';
+const LISTS_URL = '/offline/lists.json';
+
+export interface Lists { inventory: InventoryItem[]; shopping: InventoryItem[]; plans: Plan[] }
+const EMPTY: Lists = { inventory: [], shopping: [], plans: [] };
 
 /** Keeps the last seen recipes and kitchen on the device for offline use */
 const cache = {
@@ -29,18 +33,18 @@ const cache = {
 };
 
 type Status = 'loading' | 'login' | 'ready' | 'error';
-interface Store {
+interface Store extends Lists {
   status: Status;
   error: string;
   offline: boolean;
   passwordProtected: boolean;
   recipes: Recipe[];
-  inventory: InventoryItem[];
   refresh(): Promise<void>;
   save(t: Recipe): Promise<void>;
   remove(id: string): Promise<void>;
   importRecipes(t: Recipe[]): Promise<void>;
-  changeInventory(change: { save?: InventoryItem[]; remove?: string[] }): Promise<void>;
+  /** Adds or replaces and removes items of one shared list */
+  change<K extends keyof Lists>(list: K, change: { save?: Lists[K]; remove?: string[] }): Promise<void>;
   logout(): Promise<void>;
 }
 
@@ -53,22 +57,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
   const [passwordProtected, setPasswordProtected] = useState(false);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [lists, setLists] = useState(EMPTY);
 
   const apply = useCallback((t: Recipe[]) => {
     setRecipes(t);
     void cache.write(RECIPES_URL, t);
   }, []);
-  const applyInventory = useCallback((items: InventoryItem[]) => {
-    setInventory(items);
-    void cache.write(INVENTORY_URL, items);
-  }, []);
+  // Written from here, as changes to two lists may overlap
+  useEffect(() => { if (lists !== EMPTY) void cache.write(LISTS_URL, lists); }, [lists]);
 
   const refresh = useCallback(async () => {
     try {
-      const v = await api<{ recipes: Recipe[]; inventory: InventoryItem[]; passwordProtected: boolean }>('GET', '/recipes');
+      const v = await api<Lists & { recipes: Recipe[]; passwordProtected: boolean }>('GET', '/recipes');
       apply(v.recipes);
-      applyInventory(v.inventory);
+      setLists({ inventory: v.inventory, shopping: v.shopping, plans: v.plans });
       setPasswordProtected(v.passwordProtected);
       setOffline(false);
       setStatus('ready');
@@ -78,7 +80,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const cached = await cache.read<Recipe[]>(RECIPES_URL);
       if (cached) {
         setRecipes(cached);
-        setInventory((await cache.read<InventoryItem[]>(INVENTORY_URL)) ?? []);
+        setLists((await cache.read<Lists>(LISTS_URL)) ?? EMPTY);
         setOffline(true);
         setStatus('ready');
       } else {
@@ -86,21 +88,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setStatus((d) => (d === 'ready' ? d : 'error'));
       }
     }
-  }, [apply, applyInventory]);
+  }, [apply]);
 
   useEffect(() => {
     // Show the local copy first instead of waiting on slow kitchen Wi-Fi
-    void Promise.all([cache.read<Recipe[]>(RECIPES_URL), cache.read<InventoryItem[]>(INVENTORY_URL)]).then(([k, items]) => {
+    void Promise.all([cache.read<Recipe[]>(RECIPES_URL), cache.read<Lists>(LISTS_URL)]).then(([k, saved]) => {
       if (k) {
-        setInventory((i) => (i.length ? i : (items ?? [])));
+        setLists((l) => (l === EMPTY ? (saved ?? EMPTY) : l));
         setRecipes((t) => (t.length ? t : k));
         setStatus((d) => (d === 'loading' ? 'ready' : d));
       }
       return refresh();
     });
     const onOnline = () => void refresh();
+    // Someone else may have changed the lists, or a new day may have begun
+    const onVisible = () => { if (document.visibilityState === 'visible') onOnline(); };
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refresh]);
 
   const store = useMemo<Store>(() => {
@@ -113,7 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     };
     return {
-      status, error, offline, passwordProtected, recipes, inventory, refresh,
+      status, error, offline, passwordProtected, recipes, ...lists, refresh,
       async save(t) {
         const { recipe } = await guard(api<{ recipe: Recipe }>('PUT', `/recipes/${t.id}`, t));
         apply([recipe, ...recipes.filter((x) => x.id !== t.id)]);
@@ -126,18 +134,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await guard(api('POST', '/recipes/import', { version: 1, recipes: next }));
         await refresh();
       },
-      async changeInventory(change) {
-        applyInventory((await guard(api<{ inventory: InventoryItem[] }>('POST', '/inventory', change))).inventory);
+      async change(list, change) {
+        const { items } = await guard(api<{ items: Lists[typeof list] }>('POST', `/${list}`, change));
+        setLists((l) => ({ ...l, [list]: items }));
       },
       async logout() {
         await api('POST', '/logout');
         await cache.remove();
         setRecipes([]);
-        setInventory([]);
+        setLists(EMPTY);
         setStatus('login');
       },
     };
-  }, [status, error, offline, passwordProtected, recipes, inventory, refresh, apply, applyInventory]);
+  }, [status, error, offline, passwordProtected, recipes, lists, refresh, apply]);
 
   return <StoreContext value={store}>{children}</StoreContext>;
 }

@@ -1,4 +1,4 @@
-import type { Recipe } from './recipe.js';
+import type { Ingredient, Recipe } from './recipe.js';
 import { normalizeText } from './text.js';
 import { convertIngredient, type Unit } from './units.js';
 
@@ -120,16 +120,26 @@ export function findStock<T extends Stock>(name: string, stock: T[]): { items: T
   return { items: [...new Set(best.parts.flat())].sort((a, b) => exact(b) - exact(a)), single: best.single };
 }
 
-/** True only when every amount is known and they do not add up to what the recipe asks for */
-function isShort(need: { name: string; amount: number | null; unit: Unit }, stock: Stock[]): boolean {
-  if (need.amount === null) return false;
+/** Names to put on a shopping list: "tuz ve karabiber" is two things, "parmesan veya kaşar" stays one with a choice */
+export function shoppingNames(name: string): string[] {
+  const options = split(name).map((parts) => parts.map((part) => {
+    // Short names are easier to read, unless the dropped word matters: "taze soğan"
+    const short = plainNames(part).join(' ');
+    return short && sameIngredient(short, part) ? short : part.toLocaleLowerCase('tr');
+  }));
+  return options.length === 1 ? options[0]! : [options.map((o) => o.join(' ve ')).join(' veya ')];
+}
+
+/** Share of the asked amount that is at home; 1 when it cannot be worked out */
+function coverage(need: Stock, stock: Stock[]): number {
+  if (need.amount === null) return 1;
   let share = 0;
   for (const s of stock) {
     const wanted = s.amount === null ? null : convertIngredient(need.amount, need.unit, s.unit, [need.name, s.name]);
-    if (wanted === null) return false;
+    if (wanted === null) return 1;
     share += s.amount! / wanted;
   }
-  return share < 0.95;
+  return share < 0.95 ? share : 1;
 }
 
 export interface Match {
@@ -140,10 +150,12 @@ export interface Match {
   short: string[];
   /** Recipe ingredients the user still needs */
   missing: string[];
+  /** Everything to buy, with the amount that is lacking */
+  needs: { ingredient: Ingredient; lacking: number | null }[];
 }
 
-/** Recipes that use something from `onHand`, fewest missing ingredients first */
-export function matchRecipes(recipes: Recipe[], onHand: (string | Stock)[], staples: string[]): Match[] {
+/** Recipes that use something from `onHand`, or all of them, fewest missing ingredients first */
+export function matchRecipes(recipes: Recipe[], onHand: (string | Stock)[], staples: string[], all = false): Match[] {
   const have = onHand.map((x): Stock & { term: Term } => (typeof x === 'string' ? { name: x, amount: null, unit: '', term: toTerm(x) } : { ...x, term: toTerm(x.name) }));
   const stapleTerms = staples.map(toTerm);
   return recipes
@@ -151,10 +163,11 @@ export function matchRecipes(recipes: Recipe[], onHand: (string | Stock)[], stap
       const used = new Set<string>();
       const missing = new Set<string>();
       const short = new Set<string>();
+      const needs: Match['needs'] = [];
       for (const ingredient of recipe.ingredients) {
         const { name } = ingredient;
         let found = false;
-        let enough = false;
+        let covered = 0;
         for (const alternative of split(name)) {
           const hits: typeof have = [];
           let staple = false;
@@ -168,18 +181,20 @@ export function matchRecipes(recipes: Recipe[], onHand: (string | Stock)[], stap
           });
           if (complete) {
             found = true;
-            enough ||= staple || alternative.length > 1 || !isShort(ingredient, hits);
+            covered = Math.max(covered, staple || alternative.length > 1 ? 1 : coverage(ingredient, hits));
             hits.forEach((h) => used.add(h.name));
           }
         }
         const label = name.replace(/\([^)]*\)/g, '').split(',')[0]!.trim() || name;
         if (OPTIONAL.test(normalizeText(name))) continue;
         if (!found) missing.add(label);
-        else if (!enough) short.add(label);
+        else if (covered < 1) short.add(label);
+        else continue;
+        needs.push({ ingredient, lacking: ingredient.amount === null ? null : ingredient.amount * (1 - covered) });
       }
-      return { recipe, used: [...used], short: [...short], missing: [...missing] };
+      return { recipe, used: [...used], short: [...short], missing: [...missing], needs };
     })
-    .filter((m) => m.used.length > 0)
+    .filter((m) => all || m.used.length > 0)
     .sort((a, b) => a.missing.length - b.missing.length || a.short.length - b.short.length || b.used.length - a.used.length || a.recipe.title.localeCompare(b.recipe.title, 'tr'));
 }
 

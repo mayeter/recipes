@@ -2,7 +2,7 @@
 
 Mutfakta, telefondan kullanmak için kişisel tarif uygulaması. Tarifin pişirme adımlarının yanında "fasulyeyi akşamdan ıslat" gibi ön hazırlıklarını da saklar.
 
-**Şu an: 4. faz.** Mutfak envanteri, linkten, metinden ve ekran görüntüsünden AI ile tarif alma, eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. "Yarın ne yesem?" ve AI ile uyarlama sonraki fazlarda.
+**Şu an: 5. faz.** Yemek planlama ve alışveriş listesi, mutfak envanteri, linkten, metinden ve ekran görüntüsünden AI ile tarif alma, eldeki malzemelere göre tarif bulma, tarif ekleme ve düzenleme, arama ve etiketler, porsiyon ölçekleme, ölçü dönüşümü, zamanlayıcılar, pişirme modu, JSON yedek. AI ile uyarlama ve ortak kullanım sonraki fazlarda.
 
 ## Bilgisayarda çalıştırma
 
@@ -56,7 +56,9 @@ Sonrasında ana dala gönderilen her değişiklik kendiliğinden yayınlanır.
 - **Mutfağım:** Evdekileri "2 süt, yarım kilo kıyma" gibi yaz ya da telefonun mikrofonuyla söyle. Market fişinin, sipariş ekranının veya aldıklarının fotoğrafını da seçebilirsin; AI listeyi çıkarır, sen kontrol edip eklersin. Miktar yazmak zorunlu değil. Aynı ürün yeniden eklenince miktarlar toplanır.
 - **Pişirdim, mutfaktan düş:** Tarifin altında ve pişirme modunun sonunda çıkar. Seçili porsiyona göre ne kalacağını gösterir, onaylayınca mutfağı günceller. "2 soğan" ile "1 kg soğan" gibi farklı ölçülerde ortalama ağırlık kullanılır ve `≈` ile gösterilir. Hesaplanamayanlarda "Bitti" ya da "Hâlâ var" seçersin.
 - **Ne pişirsem?:** Tarifleri mutfağındakilere göre en az eksikten başlayarak sıralar, miktarı yetmeyebilecekleri de yazar. Mutlaka kullanmak istediğin malzemeleri eklersen yalnızca onları kullanan tarifler kalır. "Evde hep var" listesindekiler (başta su, tuz, karabiber) eksik sayılmaz. Mutfak bütün cihazlarda ortaktır, bu ekrandaki seçimlerin ise yalnızca o cihazda saklanır. Yanlış eşleşen bir malzeme görürsen kurallar `shared/matching.ts` dosyasında.
-- **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla. Yedekte tarifler var, mutfak listesi yok.
+- **Yarın ne yesem?:** Önceden hazırlık isteyen tarifleri başa alır, eksikleri ve en geç başlama saatini gösterir. **Planla** deyince yemek ana ekranda görünür. Başlama saati adım sürelerinin toplamından hesaplanır, süresi yazmayan adım 5 dakika sayılır.
+- **Alışveriş:** Planlanan yemeklerin eksikleri mutfağa bakılarak hesaplanır; planı iptal edince ya da malzeme mutfağa girince liste kendiliğinden düzelir. Kendi eklediklerin ayrı durur. Aldıklarını işaretleyip tek seferde mutfağa eklersin. İşaretler yalnızca o cihazda saklanır.
+- **Yedek:** Ayarlar > Yedekle. Arada bir indirip sakla. Yedekte yalnızca tarifler var; mutfak, plan ve alışveriş listesi yok.
 
 ### Ölçüler
 
@@ -91,6 +93,7 @@ Her isteğin token sayısı ve tahmini tutarı sunucu günlüğüne yazılır (V
 - Telefon kilitliyken veya başka bir uygulamadayken zamanlayıcının sesi gecikebilir ya da çalmayabilir. Süre yine doğru ilerler. Pişirme modu ekranı açık tutar.
 - iPhone sessizdeyken zamanlayıcının sesi duyulmayabilir.
 - İnternet yokken tarifler okunur, ama kaydedilemez. Yazdıkların telefonda taslak olarak kalır.
+- Uygulama bildirim göndermez. Hazırlığa başlama saatini ana ekranda görürsün.
 
 ## Yol haritası
 
@@ -98,7 +101,7 @@ Her isteğin token sayısı ve tahmini tutarı sunucu günlüğüne yazılır (V
 2. **"Şu malzemeleri kullan"** (tamamlandı)
 3. **AI ile içe aktarma** (tamamlandı)
 4. **Mutfak envanteri** (tamamlandı)
-5. **"Yarın ne yesem?":** önceden hazırlık isteyen tarifleri öne çıkarır, evdeki eksikleri yarının alışveriş listesine ekler ve hazırlığa ne zaman başlanacağını söyler.
+5. **"Yarın ne yesem?"** (tamamlandı)
 6. **AI ile uyarlama:** uygun tarif çıkmazsa en yakın tarifi en az değişiklikle uyarlar.
 7. **Ortak kullanım:** kişisel hesaplar, ortak envanter, tarif paylaşma.
 

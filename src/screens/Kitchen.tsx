@@ -11,7 +11,7 @@ import { useStore } from '../lib/store.js';
 export const amountText = (item: InventoryItem) => ingredientAmount(item, { scale: 1, mode: 'original' });
 
 export function Kitchen() {
-  const { inventory, changeInventory, refresh } = useStore();
+  const { inventory, change, refresh } = useStore();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -34,7 +34,7 @@ export function Kitchen() {
     setBusy(false);
   };
   const add = async (items: InventoryItem[]) => {
-    await changeInventory({ save: addItems(inventory, items) });
+    await change('inventory', { save: addItems(inventory, items) });
     setMessage(`Eklendi: ${items.map((i) => [amountText(i), i.name].filter(Boolean).join(' ')).join(', ')}`);
   };
 
@@ -101,11 +101,11 @@ export function Kitchen() {
           {sorted.map((item) => (
             <li key={item.id}>
               {editing === item.id
-                ? <SavedEditor item={item} busy={busy} close={() => setEditing('')} save={(next) => run(async () => { await changeInventory({ save: [next] }); setEditing(''); })} />
+                ? <SavedEditor item={item} busy={busy} close={() => setEditing('')} save={(next) => run(async () => { await change('inventory', { save: [next] }); setEditing(''); })} />
                 : (
                   <>
                     <button className="kitchen-item" aria-label={`Düzenle: ${item.name}`} onClick={() => setEditing(item.id)}><span>{item.name}</span><b>{amountText(item)}</b></button>
-                    <button className="button plain" aria-label={`Bitti: ${item.name}`} disabled={busy} onClick={() => void run(() => changeInventory({ remove: [item.id] }))}>Bitti</button>
+                    <button className="button plain" aria-label={`Bitti: ${item.name}`} disabled={busy} onClick={() => void run(() => change('inventory', { remove: [item.id] }))}>Bitti</button>
                   </>
                 )}
             </li>

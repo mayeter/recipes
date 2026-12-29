@@ -3,9 +3,9 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
-import type { InventoryItem } from '../shared/inventory.js';
+import { PlanSchema } from '../shared/planning.js';
 import { formatErrors, IngredientSchema, parseImport, RecipeSchema, type Recipe } from '../shared/recipe.js';
-import type { Query } from './database.js';
+import { COLLECTIONS, type Query } from './database.js';
 import { extractItems, extractRecipe, ImageSchema, MAX_TEXT, type RecipeSource } from './extract.js';
 import { fetchPage, ImportError, recipeText } from './page.js';
 
@@ -31,10 +31,11 @@ const ExtractSchema = z.union([
 ]);
 
 const ReceiptSchema = z.object({ images: z.array(ImageSchema).min(1).max(6) });
-const InventoryChangeSchema = z.object({
-  save: z.array(IngredientSchema).max(500).default([]),
+const changeSchema = <T extends z.ZodType>(item: T) => z.object({
+  save: z.array(item).max(500).default([]),
   remove: z.array(z.string().max(40)).max(500).default([]),
 });
+const ChangeSchemas = { inventory: changeSchema(IngredientSchema), shopping: changeSchema(IngredientSchema), plans: changeSchema(PlanSchema) };
 
 /** Uses ANTHROPIC_API_KEY; one retry and a short timeout, since someone is waiting for the answer */
 export const anthropicFromEnv = () =>
@@ -94,14 +95,17 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
     return c.json({ ok: true });
   });
 
-  for (const path of ['/recipes/*', '/inventory/*']) {
+  for (const path of ['recipes', ...COLLECTIONS].map((name) => `/${name}/*`)) {
     app.use(path, async (c, next) => (hasSession(c) ? next() : c.json({ error: 'Giriş gerekli' }, 401)));
   }
 
   app.get('/recipes', async (c) => {
     const query = await db();
-    const [rows, inventory] = await Promise.all([query('SELECT data FROM recipes ORDER BY updated_at DESC, id'), readInventory(query)]);
-    return c.json({ recipes: rows.map((s) => s.data as Recipe), inventory, passwordProtected: Boolean(password) });
+    const [rows, ...lists] = await Promise.all([
+      query('SELECT data FROM recipes ORDER BY updated_at DESC, id'),
+      ...COLLECTIONS.map((name) => readCollection(query, name)),
+    ]);
+    return c.json({ recipes: rows.map((s) => s.data as Recipe), ...Object.fromEntries(COLLECTIONS.map((name, i) => [name, lists[i]])), passwordProtected: Boolean(password) });
   });
 
   app.put('/recipes/:id', async (c) => {
@@ -136,19 +140,21 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
   });
 
   /** Saves and removes in one go, so cooking never updates only half of the kitchen */
-  app.post('/inventory', async (c) => {
-    const change = InventoryChangeSchema.safeParse(await c.req.json().catch(() => null));
-    if (!change.success) return c.json({ error: formatErrors(change.error).join('\n') }, 400);
-    const query = await db();
-    await query(
-      `WITH removed AS (DELETE FROM inventory WHERE id IN (SELECT jsonb_array_elements_text($2::jsonb)))
-       INSERT INTO inventory (id, data)
-       SELECT t->>'id', t FROM jsonb_array_elements($1::jsonb) AS t
-       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
-      [JSON.stringify(change.data.save), JSON.stringify(change.data.remove)],
-    );
-    return c.json({ inventory: await readInventory(query) });
-  });
+  for (const name of COLLECTIONS) {
+    app.post(`/${name}`, async (c) => {
+      const change = ChangeSchemas[name].safeParse(await c.req.json().catch(() => null));
+      if (!change.success) return c.json({ error: formatErrors(change.error).join('\n') }, 400);
+      const query = await db();
+      await query(
+        `WITH removed AS (DELETE FROM ${name} WHERE id IN (SELECT jsonb_array_elements_text($2::jsonb)))
+         INSERT INTO ${name} (id, data)
+         SELECT t->>'id', t FROM jsonb_array_elements($1::jsonb) AS t
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+        [JSON.stringify(change.data.save), JSON.stringify(change.data.remove)],
+      );
+      return c.json({ items: await readCollection(query, name) });
+    });
+  }
 
   /** Reads a receipt or groceries. Nothing is saved; the user checks the list first. */
   app.post('/inventory/extract', async (c) => {
@@ -166,8 +172,8 @@ export function createApp({ db, password, production, anthropic, loadPage = fetc
   return app;
 }
 
-const readInventory = async (query: Query) =>
-  (await query('SELECT data FROM inventory ORDER BY id')).map((s) => s.data as InventoryItem);
+const readCollection = async (query: Query, name: (typeof COLLECTIONS)[number]) =>
+  (await query(`SELECT data FROM ${name} ORDER BY id`)).map((s) => s.data);
 
 /** Runs a job that calls Claude and explains failures in words the user can act on */
 async function aiAnswer(c: Context, job: () => Promise<object>) {
